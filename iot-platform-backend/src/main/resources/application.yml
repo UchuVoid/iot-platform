@@ -6,9 +6,9 @@ spring:
     name: iot-platform
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/iot_platform?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
-    username: root
-    password: root
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:iot_platform}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:123123}
   sql:
     init:
       mode: never
@@ -30,7 +30,7 @@ springdoc:
 
 iot:
   cors:
-    allowed-origins: http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174
+    allowed-origin-patterns: http://localhost:*,http://127.0.0.1:*
   jwt:
     # Demo default only — set IOT_JWT_SECRET (>= 32 bytes) in production.
     secret: "${IOT_JWT_SECRET:iot-platform-demo-secret-key-must-be-at-least-32-bytes}"

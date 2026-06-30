@@ -1,6 +1,7 @@
 package com.example.iotplatform.auth.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.example.iotplatform.auth.dto.CurrentUserResponse;
 import com.example.iotplatform.auth.dto.LoginRequest;
 import com.example.iotplatform.auth.dto.LoginResponse;
@@ -9,12 +10,14 @@ import com.example.iotplatform.auth.mapper.SysUserMapper;
 import com.example.iotplatform.common.BusinessException;
 import com.example.iotplatform.common.ErrorCode;
 import com.example.iotplatform.security.JwtTokenProvider;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 
 @Service
+@Slf4j
 public class AuthService {
 
     private final SysUserMapper sysUserMapper;
@@ -41,8 +44,13 @@ public class AuthService {
             throw new BusinessException(ErrorCode.UNAUTHORIZED, "username or password is incorrect");
         }
 
-        user.setLastLoginTime(LocalDateTime.now());
-        sysUserMapper.updateById(user);
+        try {
+            sysUserMapper.update(null, new UpdateWrapper<SysUser>()
+                    .eq("id", user.getId())
+                    .set("last_login_time", LocalDateTime.now()));
+        } catch (Exception ex) {
+            log.warn("Failed to update last login time for user {}", user.getUsername(), ex);
+        }
 
         String token = jwtTokenProvider.generateToken(user.getId(), user.getUsername(), user.getRole());
 

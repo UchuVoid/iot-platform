@@ -1,6 +1,7 @@
 package com.example.iotplatform.auth.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.example.iotplatform.auth.dto.LoginRequest;
 import com.example.iotplatform.auth.dto.LoginResponse;
 import com.example.iotplatform.auth.entity.SysUser;
@@ -62,6 +63,7 @@ class AuthServiceTest {
 
         when(sysUserMapper.selectOne(any(LambdaQueryWrapper.class))).thenReturn(enabledUser);
         when(passwordEncoder.matches("admin123", PASSWORD_HASH)).thenReturn(true);
+        when(sysUserMapper.update(eq(null), any(UpdateWrapper.class))).thenReturn(1);
         when(jwtTokenProvider.generateToken(1L, "admin", "admin")).thenReturn("jwt-token");
         when(jwtTokenProvider.getExpiresInSeconds()).thenReturn(7200L);
 
@@ -71,7 +73,7 @@ class AuthServiceTest {
         assertThat(response.getTokenType()).isEqualTo("Bearer");
         assertThat(response.getExpiresIn()).isEqualTo(7200L);
         assertThat(response.getUser().getUsername()).isEqualTo("admin");
-        verify(sysUserMapper).updateById(enabledUser);
+        verify(sysUserMapper).update(eq(null), any(UpdateWrapper.class));
     }
 
     @Test

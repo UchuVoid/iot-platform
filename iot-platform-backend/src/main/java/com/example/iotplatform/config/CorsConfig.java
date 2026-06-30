@@ -17,9 +17,9 @@ public class CorsConfig {
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource(
-            @Value("${iot.cors.allowed-origins:${iot.cors.allowed-origin:http://localhost:5173}}") String allowedOrigins) {
+            @Value("${iot.cors.allowed-origin-patterns:${iot.cors.allowed-origins:${iot.cors.allowed-origin:http://localhost:5173}}}") String allowedOrigins) {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(parseAllowedOrigins(allowedOrigins));
+        config.setAllowedOriginPatterns(parseAllowedOrigins(allowedOrigins));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
@@ -32,13 +32,13 @@ public class CorsConfig {
 
     @Bean
     public WebMvcConfigurer corsConfigurer(
-            @Value("${iot.cors.allowed-origins:${iot.cors.allowed-origin:http://localhost:5173}}") String allowedOrigins) {
+            @Value("${iot.cors.allowed-origin-patterns:${iot.cors.allowed-origins:${iot.cors.allowed-origin:http://localhost:5173}}}") String allowedOrigins) {
         List<String> origins = parseAllowedOrigins(allowedOrigins);
         return new WebMvcConfigurer() {
             @Override
             public void addCorsMappings(CorsRegistry registry) {
                 registry.addMapping("/**")
-                        .allowedOrigins(origins.toArray(String[]::new))
+                        .allowedOriginPatterns(origins.toArray(String[]::new))
                         .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
                         .allowedHeaders("*")
                         .allowCredentials(true)

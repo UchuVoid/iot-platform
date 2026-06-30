@@ -1,5 +1,9 @@
 import request from './request'
 
+export function getDashboardSummary() {
+  return request.get('/dashboard/summary')
+}
+
 export function login(username, password) {
   return request.post('/auth/login', { username, password }).catch((err) => {
     // Mock fallback when backend is not running

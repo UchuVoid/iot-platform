@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessageBox, ElMessage } from 'element-plus'
 
 const router = useRouter()
 const search = ref('')
@@ -24,8 +25,18 @@ function createProduct() {
   newProduct.value = { name: '', type: 'sensor' }
 }
 
-function deleteProduct(id) {
+async function deleteProduct(id) {
+  try {
+    await ElMessageBox.confirm('确定要删除该产品吗？关联的设备和物模型将被清除。', '确认删除', {
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+      type: 'warning',
+    })
+  } catch {
+    return
+  }
   products.value = products.value.filter(p => p.id !== id)
+  ElMessage.success('删除成功')
 }
 
 const filtered = ref([])

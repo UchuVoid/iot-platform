@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue'
+import { ElMessageBox, ElMessage } from 'element-plus'
 
 const rules = ref([
   { id: 'R001', name: '高温告警', product: '温湿度传感器', condition: 'temperature > 30', action: '生成告警', status: true },
@@ -17,7 +18,19 @@ function createRule() {
 }
 
 function toggleRule(rule) { rule.status = !rule.status }
-function deleteRule(id) { rules.value = rules.value.filter(r => r.id !== id) }
+async function deleteRule(id) {
+  try {
+    await ElMessageBox.confirm('确定要删除该告警规则吗？', '确认删除', {
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+      type: 'warning',
+    })
+  } catch {
+    return
+  }
+  rules.value = rules.value.filter(r => r.id !== id)
+  ElMessage.success('删除成功')
+}
 </script>
 
 <template>

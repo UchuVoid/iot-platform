@@ -38,7 +38,7 @@ const telemetry = ref({ '空气温度': { value: 24.0, unit: '°C', max: 50 }, '
         </div>
         <div class="info-actions">
           <button class="btn-outline" @click="activeTab = 'info'">编辑设备</button>
-          <button class="btn-primary" @click="router.push('/commands')">下发命令</button>
+          <button class="btn-primary" @click="router.push('/logs/commands')">下发命令</button>
         </div>
       </div>
 

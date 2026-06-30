@@ -9,7 +9,7 @@ export const useUserStore = defineStore('user', () => {
   async function login(user, pass) {
     const res = await loginApi(user, pass)
     token.value = res.token
-    username.value = res.username || user
+    username.value = res.user?.username || user
     localStorage.setItem('token', token.value)
     localStorage.setItem('username', username.value)
   }
