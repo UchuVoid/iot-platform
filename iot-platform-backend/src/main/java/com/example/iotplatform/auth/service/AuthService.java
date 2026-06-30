@@ -1,0 +1,68 @@
+package com.example.iotplatform.auth.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.example.iotplatform.auth.dto.CurrentUserResponse;
+import com.example.iotplatform.auth.dto.LoginRequest;
+import com.example.iotplatform.auth.dto.LoginResponse;
+import com.example.iotplatform.auth.entity.SysUser;
+import com.example.iotplatform.auth.mapper.SysUserMapper;
+import com.example.iotplatform.common.BusinessException;
+import com.example.iotplatform.common.ErrorCode;
+import com.example.iotplatform.security.JwtTokenProvider;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+
+@Service
+public class AuthService {
+
+    private final SysUserMapper sysUserMapper;
+    private final JwtTokenProvider jwtTokenProvider;
+
+    public AuthService(SysUserMapper sysUserMapper, JwtTokenProvider jwtTokenProvider) {
+        this.sysUserMapper = sysUserMapper;
+        this.jwtTokenProvider = jwtTokenProvider;
+    }
+
+    public LoginResponse login(LoginRequest request) {
+        SysUser user = sysUserMapper.selectOne(new LambdaQueryWrapper<SysUser>()
+                .eq(SysUser::getUsername, request.getUsername()));
+
+        if (user == null || !Boolean.TRUE.equals(user.getEnabled())) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "username or password is incorrect");
+        }
+
+        if (!user.getPassword().equals(request.getPassword())) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "username or password is incorrect");
+        }
+
+        user.setLastLoginTime(LocalDateTime.now());
+        sysUserMapper.updateById(user);
+
+        String token = jwtTokenProvider.generateToken(user.getId(), user.getUsername(), user.getRole());
+
+        return new LoginResponse(
+                token,
+                "Bearer",
+                jwtTokenProvider.getExpiresInSeconds(),
+                toCurrentUser(user)
+        );
+    }
+
+    public CurrentUserResponse getCurrentUser(Long userId) {
+        SysUser user = sysUserMapper.selectById(userId);
+        if (user == null || !Boolean.TRUE.equals(user.getEnabled())) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "user is unavailable");
+        }
+        return toCurrentUser(user);
+    }
+
+    private CurrentUserResponse toCurrentUser(SysUser user) {
+        return new CurrentUserResponse(
+                user.getId(),
+                user.getUsername(),
+                user.getNickname(),
+                user.getRole()
+        );
+    }
+}
