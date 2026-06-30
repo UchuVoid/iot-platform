@@ -4,8 +4,9 @@
 
 USE iot_platform;
 
+-- Default admin: username admin, password admin123 (BCrypt hash below)
 INSERT INTO sys_user (username, password, nickname, role, enabled, last_login_time, created_time, updated_time) VALUES
-('admin', 'admin123', '平台管理员', 'admin', 1, NULL, NOW(), NOW())
+('admin', '$2b$10$w4URFEjbIXsqLKpaFzQpKe0gZIc9VtG7I.QTr6tt8iujjUaXIKL0.', '平台管理员', 'admin', 1, NULL, NOW(), NOW())
 ON DUPLICATE KEY UPDATE
     password = VALUES(password),
     nickname = VALUES(nickname),

@@ -5,7 +5,7 @@ import com.example.iotplatform.auth.dto.LoginRequest;
 import com.example.iotplatform.auth.dto.LoginResponse;
 import com.example.iotplatform.auth.service.AuthService;
 import com.example.iotplatform.common.ApiResponse;
-import com.example.iotplatform.security.JwtAuthenticationFilter.LoginUser;
+import com.example.iotplatform.security.LoginUser;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;

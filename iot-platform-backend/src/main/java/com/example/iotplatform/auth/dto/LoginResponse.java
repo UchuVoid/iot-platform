@@ -11,7 +11,7 @@ public class LoginResponse {
 
     private String tokenType;
 
-    private Long expiresIn;
+    private long expiresIn;
 
     private CurrentUserResponse user;
 }

@@ -14,21 +14,29 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
 
+    private static final String PASSWORD_HASH =
+            "$2b$10$w4URFEjbIXsqLKpaFzQpKe0gZIc9VtG7I.QTr6tt8iujjUaXIKL0.";
+
     @Mock
     private SysUserMapper sysUserMapper;
 
     @Mock
     private JwtTokenProvider jwtTokenProvider;
+
+    @Mock
+    private PasswordEncoder passwordEncoder;
 
     @InjectMocks
     private AuthService authService;
@@ -40,7 +48,7 @@ class AuthServiceTest {
         enabledUser = new SysUser();
         enabledUser.setId(1L);
         enabledUser.setUsername("admin");
-        enabledUser.setPassword("admin123");
+        enabledUser.setPassword(PASSWORD_HASH);
         enabledUser.setNickname("平台管理员");
         enabledUser.setRole("admin");
         enabledUser.setEnabled(true);
@@ -53,6 +61,7 @@ class AuthServiceTest {
         request.setPassword("admin123");
 
         when(sysUserMapper.selectOne(any(LambdaQueryWrapper.class))).thenReturn(enabledUser);
+        when(passwordEncoder.matches("admin123", PASSWORD_HASH)).thenReturn(true);
         when(jwtTokenProvider.generateToken(1L, "admin", "admin")).thenReturn("jwt-token");
         when(jwtTokenProvider.getExpiresInSeconds()).thenReturn(7200L);
 
@@ -89,6 +98,7 @@ class AuthServiceTest {
         request.setPassword("wrong-password");
 
         when(sysUserMapper.selectOne(any(LambdaQueryWrapper.class))).thenReturn(enabledUser);
+        when(passwordEncoder.matches(eq("wrong-password"), eq(PASSWORD_HASH))).thenReturn(false);
 
         assertThatThrownBy(() -> authService.login(request))
                 .isInstanceOf(BusinessException.class)

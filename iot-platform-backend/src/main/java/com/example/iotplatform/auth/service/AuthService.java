@@ -9,6 +9,7 @@ import com.example.iotplatform.auth.mapper.SysUserMapper;
 import com.example.iotplatform.common.BusinessException;
 import com.example.iotplatform.common.ErrorCode;
 import com.example.iotplatform.security.JwtTokenProvider;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -18,10 +19,14 @@ public class AuthService {
 
     private final SysUserMapper sysUserMapper;
     private final JwtTokenProvider jwtTokenProvider;
+    private final PasswordEncoder passwordEncoder;
 
-    public AuthService(SysUserMapper sysUserMapper, JwtTokenProvider jwtTokenProvider) {
+    public AuthService(SysUserMapper sysUserMapper,
+                       JwtTokenProvider jwtTokenProvider,
+                       PasswordEncoder passwordEncoder) {
         this.sysUserMapper = sysUserMapper;
         this.jwtTokenProvider = jwtTokenProvider;
+        this.passwordEncoder = passwordEncoder;
     }
 
     public LoginResponse login(LoginRequest request) {
@@ -32,7 +37,7 @@ public class AuthService {
             throw new BusinessException(ErrorCode.UNAUTHORIZED, "username or password is incorrect");
         }
 
-        if (!user.getPassword().equals(request.getPassword())) {
+        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED, "username or password is incorrect");
         }
 
@@ -52,7 +57,7 @@ public class AuthService {
     public CurrentUserResponse getCurrentUser(Long userId) {
         SysUser user = sysUserMapper.selectById(userId);
         if (user == null || !Boolean.TRUE.equals(user.getEnabled())) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED, "user is unavailable");
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "user not found or disabled");
         }
         return toCurrentUser(user);
     }

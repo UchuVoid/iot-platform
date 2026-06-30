@@ -32,5 +32,6 @@ iot:
   cors:
     allowed-origin: http://localhost:5173
   jwt:
-    secret: "iot-platform-demo-secret-key-must-be-at-least-32-bytes"
+    # Demo default only — set IOT_JWT_SECRET (>= 32 bytes) in production.
+    secret: "${IOT_JWT_SECRET:iot-platform-demo-secret-key-must-be-at-least-32-bytes}"
     expiration-minutes: 120
