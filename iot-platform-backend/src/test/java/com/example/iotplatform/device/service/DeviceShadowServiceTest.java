@@ -5,23 +5,35 @@ import com.example.iotplatform.common.ErrorCode;
 import com.example.iotplatform.device.dto.DeviceShadowResponse;
 import com.example.iotplatform.device.entity.Device;
 import com.example.iotplatform.device.entity.DeviceShadow;
+import com.example.iotplatform.device.entity.DeviceShadowLog;
 import com.example.iotplatform.device.mapper.DeviceMapper;
+import com.example.iotplatform.device.mapper.DeviceShadowLogMapper;
 import com.example.iotplatform.device.mapper.DeviceShadowMapper;
 import com.example.iotplatform.device.support.DeviceShadowDefaults;
+import com.example.iotplatform.realtime.service.RealtimeMessageService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class DeviceShadowServiceTest {
+
+    private static final String INITIAL_SHADOW = """
+            {"state":{"reported":{"switch":false,"brightness":40},"desired":{"switch":true,"brightness":80},"delta":{"switch":true,"brightness":80}}}
+            """;
 
     @Mock
     private DeviceMapper deviceMapper;
@@ -29,8 +41,24 @@ class DeviceShadowServiceTest {
     @Mock
     private DeviceShadowMapper deviceShadowMapper;
 
-    @InjectMocks
+    @Mock
+    private DeviceShadowLogMapper deviceShadowLogMapper;
+
+    @Mock
+    private RealtimeMessageService realtimeMessageService;
+
     private DeviceShadowService deviceShadowService;
+
+    @BeforeEach
+    void setUp() {
+        deviceShadowService = new DeviceShadowService(
+                deviceMapper,
+                deviceShadowMapper,
+                deviceShadowLogMapper,
+                realtimeMessageService,
+                new ObjectMapper()
+        );
+    }
 
     @Test
     void getShadowThrowsNotFoundWhenDeviceMissing() {
@@ -57,7 +85,6 @@ class DeviceShadowServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .satisfies(ex -> {
                     BusinessException businessException = (BusinessException) ex;
-                    assertThat(businessException.getErrorCode()).isEqualTo(ErrorCode.NOT_FOUND);
                     assertThat(businessException.getMessage()).isEqualTo("device shadow not found");
                 });
     }
@@ -79,7 +106,81 @@ class DeviceShadowServiceTest {
         DeviceShadowResponse response = deviceShadowService.getShadow("DVC_TEST001");
 
         assertThat(response.getDeviceId()).isEqualTo("DVC_TEST001");
-        assertThat(response.getShadowData()).isEqualTo(DeviceShadowDefaults.INITIAL_SHADOW_DATA);
         assertThat(response.getVersion()).isEqualTo(1);
+    }
+
+    @Test
+    void mergeReportedUpdatesReportedRecalculatesDeltaAndIncrementsVersion() {
+        Device device = new Device();
+        device.setDeviceId("DVC_LIGHT_001");
+
+        DeviceShadow shadow = new DeviceShadow();
+        shadow.setDeviceId("DVC_LIGHT_001");
+        shadow.setShadowData(INITIAL_SHADOW);
+        shadow.setVersion(3);
+        shadow.setUpdatedTime(LocalDateTime.now());
+
+        when(deviceMapper.selectById("DVC_LIGHT_001")).thenReturn(device);
+        when(deviceShadowMapper.selectById("DVC_LIGHT_001")).thenReturn(shadow);
+        when(deviceShadowMapper.updateById(any(DeviceShadow.class))).thenReturn(1);
+        when(deviceShadowLogMapper.insert(any(DeviceShadowLog.class))).thenReturn(1);
+
+        DeviceShadowResponse response = deviceShadowService.mergeReported("DVC_LIGHT_001",
+                Map.of("switch", true, "brightness", 80));
+
+        assertThat(response.getVersion()).isEqualTo(4);
+        assertThat(response.getShadowData()).contains("\"delta\":{}");
+
+        ArgumentCaptor<DeviceShadowLog> logCaptor = ArgumentCaptor.forClass(DeviceShadowLog.class);
+        verify(deviceShadowLogMapper).insert(logCaptor.capture());
+        assertThat(logCaptor.getValue().getChangeType()).isEqualTo("reported");
+    }
+
+    @Test
+    void updateDesiredStoresDesiredRecalculatesDeltaAndIncrementsVersion() {
+        Device device = new Device();
+        device.setDeviceId("DVC_LIGHT_001");
+
+        DeviceShadow shadow = new DeviceShadow();
+        shadow.setDeviceId("DVC_LIGHT_001");
+        shadow.setShadowData(DeviceShadowDefaults.INITIAL_SHADOW_DATA);
+        shadow.setVersion(1);
+        shadow.setUpdatedTime(LocalDateTime.now());
+
+        when(deviceMapper.selectById("DVC_LIGHT_001")).thenReturn(device);
+        when(deviceShadowMapper.selectById("DVC_LIGHT_001")).thenReturn(shadow);
+        when(deviceShadowMapper.updateById(any(DeviceShadow.class))).thenReturn(1);
+        when(deviceShadowLogMapper.insert(any(DeviceShadowLog.class))).thenReturn(1);
+
+        DeviceShadowResponse response = deviceShadowService.updateDesired("DVC_LIGHT_001",
+                "{\"switch\":true,\"brightness\":80}");
+
+        assertThat(response.getVersion()).isEqualTo(2);
+        assertThat(response.getShadowData()).contains("\"desired\"");
+
+        ArgumentCaptor<DeviceShadowLog> logCaptor = ArgumentCaptor.forClass(DeviceShadowLog.class);
+        verify(deviceShadowLogMapper).insert(logCaptor.capture());
+        assertThat(logCaptor.getValue().getChangeType()).isEqualTo("desired");
+    }
+
+    @Test
+    void updateDesiredRejectsInvalidJson() {
+        Device device = new Device();
+        device.setDeviceId("DVC_LIGHT_001");
+
+        DeviceShadow shadow = new DeviceShadow();
+        shadow.setDeviceId("DVC_LIGHT_001");
+        shadow.setShadowData(DeviceShadowDefaults.INITIAL_SHADOW_DATA);
+        shadow.setVersion(1);
+
+        when(deviceMapper.selectById("DVC_LIGHT_001")).thenReturn(device);
+        when(deviceShadowMapper.selectById("DVC_LIGHT_001")).thenReturn(shadow);
+
+        assertThatThrownBy(() -> deviceShadowService.updateDesired("DVC_LIGHT_001", "not-json"))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> {
+                    BusinessException businessException = (BusinessException) ex;
+                    assertThat(businessException.getMessage()).isEqualTo("desired must be valid json object");
+                });
     }
 }

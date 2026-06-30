@@ -53,4 +53,10 @@ public class DeviceController {
     public ApiResponse<DeviceShadowResponse> getShadow(@PathVariable String deviceId) {
         return ApiResponse.success(deviceShadowService.getShadow(deviceId));
     }
+
+    @PutMapping("/{deviceId}/shadow/desired")
+    public ApiResponse<DeviceShadowResponse> updateDesired(@PathVariable String deviceId,
+                                                            @Valid @RequestBody DeviceShadowUpdateRequest request) {
+        return ApiResponse.success(deviceShadowService.updateDesired(deviceId, request.getDesired()));
+    }
 }

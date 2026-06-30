@@ -202,7 +202,7 @@ CREATE TABLE alert_record (
     id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '告警ID',
     device_id VARCHAR(64) NOT NULL COMMENT '设备ID',
     product_id VARCHAR(64) NOT NULL COMMENT '产品ID',
-    rule_id VARCHAR(64) NOT NULL COMMENT '规则ID',
+    rule_id VARCHAR(64) NULL COMMENT '规则ID',
     property_identifier VARCHAR(50) NOT NULL COMMENT '触发属性',
     actual_value VARCHAR(50) NOT NULL COMMENT '实际值',
     alert_content VARCHAR(255) NOT NULL COMMENT '告警内容',
@@ -214,7 +214,7 @@ CREATE TABLE alert_record (
     INDEX idx_alert_status (status),
     INDEX idx_alert_time (alert_time),
     CONSTRAINT fk_alert_device FOREIGN KEY (device_id) REFERENCES device(device_id) ON DELETE CASCADE,
-    CONSTRAINT fk_alert_rule FOREIGN KEY (rule_id) REFERENCES alert_rule(id) ON DELETE CASCADE
+    CONSTRAINT fk_alert_rule FOREIGN KEY (rule_id) REFERENCES alert_rule(id) ON DELETE SET NULL
 ) COMMENT='告警记录表';
 
 CREATE TABLE device_event_log (

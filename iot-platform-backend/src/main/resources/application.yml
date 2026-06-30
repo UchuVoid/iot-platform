@@ -30,8 +30,19 @@ springdoc:
 
 iot:
   cors:
-    allowed-origin: http://localhost:5173
+    allowed-origins: http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174
   jwt:
     # Demo default only — set IOT_JWT_SECRET (>= 32 bytes) in production.
     secret: "${IOT_JWT_SECRET:iot-platform-demo-secret-key-must-be-at-least-32-bytes}"
     expiration-minutes: 120
+  mqtt:
+    enabled: true
+    host: 0.0.0.0
+    access-host: localhost
+    port: 1883
+    # Moquette WebSocket port — separate from Spring HTTP (8080); ensure 8083 is free in deployment
+    websocket-port: 8083
+    websocket-path: /mqtt
+    # In-memory broker avoids H2 file lock when restarting from IDE while another instance is still running
+    persistence-enabled: false
+    data-path: ./data/moquette

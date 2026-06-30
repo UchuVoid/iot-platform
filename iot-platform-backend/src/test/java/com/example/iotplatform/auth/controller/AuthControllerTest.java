@@ -6,6 +6,8 @@ import com.example.iotplatform.auth.dto.LoginResponse;
 import com.example.iotplatform.auth.service.AuthService;
 import com.example.iotplatform.common.GlobalExceptionHandler;
 import com.example.iotplatform.controller.HealthController;
+import com.example.iotplatform.mqtt.config.MqttBrokerLifecycle;
+import com.example.iotplatform.mqtt.config.MqttProperties;
 import com.example.iotplatform.security.JwtAuthenticationFilter;
 import com.example.iotplatform.security.JwtProperties;
 import com.example.iotplatform.security.JwtTokenProvider;
@@ -32,7 +34,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         SecurityConfig.class,
         JwtTokenProvider.class,
         JwtProperties.class,
-        GlobalExceptionHandler.class
+        GlobalExceptionHandler.class,
+        MqttBrokerLifecycle.class
 })
 @ActiveProfiles("test")
 class AuthControllerTest {
@@ -43,8 +46,12 @@ class AuthControllerTest {
     @MockBean
     private AuthService authService;
 
+    @MockBean
+    private MqttProperties mqttProperties;
+
     @Test
     void loginReturnsTokenOnSuccess() throws Exception {
+        when(mqttProperties.isEnabled()).thenReturn(false);
         when(authService.login(any(LoginRequest.class))).thenReturn(new LoginResponse(
                 "jwt-token",
                 "Bearer",
@@ -87,9 +94,12 @@ class AuthControllerTest {
 
     @Test
     void healthIsAccessibleWithoutToken() throws Exception {
+        when(mqttProperties.isEnabled()).thenReturn(false);
+
         mockMvc.perform(get("/api/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data.status").value("UP"));
+                .andExpect(jsonPath("$.data.status").value("UP"))
+                .andExpect(jsonPath("$.data.mqtt").value("DISABLED"));
     }
 }

@@ -223,6 +223,28 @@ class DeviceControllerTest {
                 .andExpect(jsonPath("$.message").value("device not found"));
     }
 
+    @Test
+    void updateDesiredReturnsSuccess() throws Exception {
+        when(deviceShadowService.updateDesired(eq(DEVICE_ID), any())).thenReturn(
+                new DeviceShadowResponse(
+                        DEVICE_ID,
+                        "{\"state\":{\"reported\":{},\"desired\":{\"switch\":true},\"delta\":{\"switch\":true}}}",
+                        2,
+                        LocalDateTime.now()
+                )
+        );
+
+        mockMvc.perform(put("/api/devices/{deviceId}/shadow/desired", DEVICE_ID)
+                        .header("Authorization", bearerToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"desired":"{\\"switch\\":true}"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.version").value(2));
+    }
+
     private String bearerToken() {
         return "Bearer " + jwtTokenProvider.generateToken(1L, "admin", "admin");
     }
