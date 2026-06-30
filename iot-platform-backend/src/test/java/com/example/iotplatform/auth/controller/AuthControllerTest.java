@@ -5,7 +5,7 @@ import com.example.iotplatform.auth.dto.LoginRequest;
 import com.example.iotplatform.auth.dto.LoginResponse;
 import com.example.iotplatform.auth.service.AuthService;
 import com.example.iotplatform.common.GlobalExceptionHandler;
-import com.example.iotplatform.common.HealthController;
+import com.example.iotplatform.controller.HealthController;
 import com.example.iotplatform.security.JwtAuthenticationFilter;
 import com.example.iotplatform.security.JwtProperties;
 import com.example.iotplatform.security.JwtTokenProvider;

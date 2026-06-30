@@ -1,21 +1,45 @@
+-- Manual initialization script only. Do NOT enable spring.sql.init with this file.
+-- Usage: create database iot_platform first, then run via MySQL client:
+--   SOURCE /path/to/schema.sql;
+-- Spring Boot connects directly to jdbc:mysql://.../iot_platform (see application.yml).
+
 CREATE DATABASE IF NOT EXISTS iot_platform
   DEFAULT CHARACTER SET utf8mb4
   DEFAULT COLLATE utf8mb4_unicode_ci;
 
 USE iot_platform;
 
+SET FOREIGN_KEY_CHECKS = 0;
+
 DROP TABLE IF EXISTS device_event_log;
 DROP TABLE IF EXISTS alert_record;
 DROP TABLE IF EXISTS alert_rule;
 DROP TABLE IF EXISTS command_log;
 DROP TABLE IF EXISTS device_connect_log;
+DROP TABLE IF EXISTS telemetry_record;
 DROP TABLE IF EXISTS telemetry_latest;
+DROP TABLE IF EXISTS device_shadow_log;
 DROP TABLE IF EXISTS device_shadow;
 DROP TABLE IF EXISTS device;
 DROP TABLE IF EXISTS thing_event;
 DROP TABLE IF EXISTS thing_service;
 DROP TABLE IF EXISTS thing_property;
 DROP TABLE IF EXISTS product;
+DROP TABLE IF EXISTS sys_user;
+
+CREATE TABLE sys_user (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '用户ID',
+    username VARCHAR(50) NOT NULL COMMENT '用户名',
+    password VARCHAR(100) NOT NULL COMMENT '密码',
+    nickname VARCHAR(50) NULL COMMENT '显示名称',
+    role VARCHAR(30) NOT NULL DEFAULT 'admin' COMMENT 'admin',
+    enabled TINYINT(1) NOT NULL DEFAULT 1 COMMENT '是否启用',
+    last_login_time DATETIME NULL COMMENT '最后登录时间',
+    created_time DATETIME NOT NULL COMMENT '创建时间',
+    updated_time DATETIME NOT NULL COMMENT '更新时间',
+    UNIQUE KEY uk_sys_user_username (username),
+    INDEX idx_sys_user_enabled (enabled)
+) COMMENT='系统管理员表';
 
 CREATE TABLE product (
     id VARCHAR(64) PRIMARY KEY COMMENT '产品ID',
@@ -97,6 +121,18 @@ CREATE TABLE device_shadow (
     CONSTRAINT fk_shadow_device FOREIGN KEY (device_id) REFERENCES device(device_id) ON DELETE CASCADE
 ) COMMENT='设备影子表';
 
+CREATE TABLE device_shadow_log (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '影子日志ID',
+    device_id VARCHAR(64) NOT NULL COMMENT '设备ID',
+    version INT NOT NULL COMMENT '变更后的影子版本号',
+    change_type VARCHAR(30) NOT NULL COMMENT 'reported/desired/delta/clear_delta',
+    before_state JSON NULL COMMENT '变更前状态JSON',
+    after_state JSON NULL COMMENT '变更后状态JSON',
+    created_time DATETIME NOT NULL COMMENT '变更时间',
+    INDEX idx_shadow_log_device_time (device_id, created_time),
+    CONSTRAINT fk_shadow_log_device FOREIGN KEY (device_id) REFERENCES device(device_id) ON DELETE CASCADE
+) COMMENT='设备影子变更记录表';
+
 CREATE TABLE telemetry_latest (
     device_id VARCHAR(64) PRIMARY KEY COMMENT '设备ID',
     product_id VARCHAR(64) NOT NULL COMMENT '产品ID',
@@ -107,10 +143,21 @@ CREATE TABLE telemetry_latest (
     CONSTRAINT fk_telemetry_device FOREIGN KEY (device_id) REFERENCES device(device_id) ON DELETE CASCADE
 ) COMMENT='设备最新属性表';
 
+CREATE TABLE telemetry_record (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '上报记录ID',
+    device_id VARCHAR(64) NOT NULL COMMENT '设备ID',
+    product_id VARCHAR(64) NOT NULL COMMENT '产品ID',
+    payload JSON NOT NULL COMMENT '属性JSON',
+    reported_time DATETIME NOT NULL COMMENT '上报时间',
+    INDEX idx_record_device_time (device_id, reported_time),
+    INDEX idx_record_product_time (product_id, reported_time),
+    CONSTRAINT fk_record_device FOREIGN KEY (device_id) REFERENCES device(device_id) ON DELETE CASCADE
+) COMMENT='设备属性上报历史表';
+
 CREATE TABLE device_connect_log (
     id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '日志ID',
     device_id VARCHAR(64) NOT NULL COMMENT '设备ID',
-    event_type VARCHAR(20) NOT NULL COMMENT 'online/offline',
+    event_type VARCHAR(20) NOT NULL COMMENT 'online/offline/auth_failed',
     event_time DATETIME NOT NULL COMMENT '事件时间',
     client_id VARCHAR(128) NULL COMMENT 'MQTT Client ID',
     reason VARCHAR(255) NULL COMMENT '说明',
@@ -182,3 +229,5 @@ CREATE TABLE device_event_log (
     INDEX idx_event_product_time (product_id, event_time),
     CONSTRAINT fk_event_log_device FOREIGN KEY (device_id) REFERENCES device(device_id) ON DELETE CASCADE
 ) COMMENT='设备事件日志表';
+
+SET FOREIGN_KEY_CHECKS = 1;

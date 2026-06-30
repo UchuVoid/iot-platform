@@ -1,6 +1,7 @@
 package com.example.iotplatform.common;
 
 import jakarta.validation.ConstraintViolationException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.stream.Collectors;
 
 @RestControllerAdvice
+@Slf4j
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
@@ -19,6 +21,7 @@ public class GlobalExceptionHandler {
         ErrorCode errorCode = exception.getErrorCode();
         HttpStatus status = HttpStatus.resolve(errorCode.getCode());
         if (status == null) {
+            log.warn("No HTTP status mapping for error code {}, falling back to 400", errorCode.getCode());
             status = HttpStatus.BAD_REQUEST;
         }
         return ResponseEntity.status(status)
