@@ -54,11 +54,12 @@ ON DUPLICATE KEY UPDATE
     event_type = VALUES(event_type),
     updated_time = VALUES(updated_time);
 
-INSERT INTO device (device_id, product_id, node_id, device_name, secret, status, last_online_time, activated_time, created_time, updated_time) VALUES
-('DVC_TEMP_001', 'P_TEMP_SENSOR', 'TEMP-MOCK-001', '演示温湿度设备', 'temp-secret-001', 'offline', NULL, NULL, NOW(), NOW()),
-('DVC_LIGHT_001', 'P_SMART_LIGHT', 'LIGHT-MOCK-001', '演示智能灯设备', 'light-secret-001', 'offline', NULL, NULL, NOW(), NOW())
+INSERT INTO device (device_id, product_id, node_id, device_name, location, secret, status, last_online_time, activated_time, created_time, updated_time) VALUES
+('DVC_TEMP_001', 'P_TEMP_SENSOR', 'TEMP-MOCK-001', '演示温湿度设备', '教学楼A区', 'temp-secret-001', 'offline', NULL, NULL, NOW(), NOW()),
+('DVC_LIGHT_001', 'P_SMART_LIGHT', 'LIGHT-MOCK-001', '演示智能灯设备', '实验室B区', 'light-secret-001', 'offline', NULL, NULL, NOW(), NOW())
 ON DUPLICATE KEY UPDATE
     device_name = VALUES(device_name),
+    location = VALUES(location),
     secret = VALUES(secret),
     updated_time = VALUES(updated_time);
 

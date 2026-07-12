@@ -1,9 +1,11 @@
 package com.example.iotplatform.event.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.example.iotplatform.common.BusinessException;
 import com.example.iotplatform.common.ErrorCode;
 import com.example.iotplatform.device.entity.Device;
 import com.example.iotplatform.device.mapper.DeviceMapper;
+import com.example.iotplatform.event.dto.DeviceEventLogResponse;
 import com.example.iotplatform.event.entity.DeviceEventLog;
 import com.example.iotplatform.event.mapper.DeviceEventLogMapper;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -12,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -64,5 +67,37 @@ public class DeviceEventService {
         logEntry.setPayload(payloadJson);
         logEntry.setEventTime(LocalDateTime.now());
         deviceEventLogMapper.insert(logEntry);
+    }
+
+    public List<DeviceEventLogResponse> listEvents(String deviceId, Integer limit) {
+        int effectiveLimit = clampLimit(limit);
+        LambdaQueryWrapper<DeviceEventLog> wrapper = new LambdaQueryWrapper<DeviceEventLog>()
+                .orderByDesc(DeviceEventLog::getEventTime)
+                .last("LIMIT " + effectiveLimit);
+        if (deviceId != null && !deviceId.isBlank()) {
+            wrapper.eq(DeviceEventLog::getDeviceId, deviceId);
+        }
+        return deviceEventLogMapper.selectList(wrapper).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    private DeviceEventLogResponse toResponse(DeviceEventLog log) {
+        return new DeviceEventLogResponse(
+                log.getId(),
+                log.getDeviceId(),
+                log.getProductId(),
+                log.getEventIdentifier(),
+                log.getEventType(),
+                log.getPayload(),
+                log.getEventTime()
+        );
+    }
+
+    private int clampLimit(Integer limit) {
+        if (limit == null) {
+            return 100;
+        }
+        return Math.max(1, Math.min(500, limit));
     }
 }

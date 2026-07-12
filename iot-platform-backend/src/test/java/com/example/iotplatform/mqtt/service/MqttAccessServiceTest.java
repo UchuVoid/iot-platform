@@ -1,11 +1,14 @@
 package com.example.iotplatform.mqtt.service;
 
+import com.example.iotplatform.command.service.CommandService;
 import com.example.iotplatform.common.BusinessException;
 import com.example.iotplatform.common.ErrorCode;
 import com.example.iotplatform.device.dto.DeviceDetailResponse;
 import com.example.iotplatform.device.service.DeviceService;
+import com.example.iotplatform.event.service.DeviceEventService;
 import com.example.iotplatform.mqtt.config.MqttProperties;
 import com.example.iotplatform.security.LoginUser;
+import com.example.iotplatform.telemetry.service.TelemetryService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,6 +40,18 @@ class MqttAccessServiceTest {
     @Mock
     private MqttProperties mqttProperties;
 
+    @Mock
+    private MqttDeviceSessionService sessionService;
+
+    @Mock
+    private TelemetryService telemetryService;
+
+    @Mock
+    private DeviceEventService deviceEventService;
+
+    @Mock
+    private CommandService commandService;
+
     @InjectMocks
     private MqttAccessService mqttAccessService;
 
@@ -57,6 +72,7 @@ class MqttAccessServiceTest {
         DeviceDetailResponse device = new DeviceDetailResponse(
                 DEVICE_ID,
                 "P_TEMP_SENSOR",
+                null,
                 null,
                 null,
                 null,

@@ -65,7 +65,7 @@ class DeviceControllerTest {
     void listDevicesReturnsSuccess() throws Exception {
         when(deviceService.listDevices(null)).thenReturn(List.of(
                 new DeviceResponse(DEVICE_ID, "P_TEMP_SENSOR", "温湿度传感器", "sensor",
-                        "TEMP-MOCK-001", "测试设备", "offline", null, null,
+                        "TEMP-MOCK-001", "测试设备", "教学楼A区", "offline", null, null,
                         LocalDateTime.now(), LocalDateTime.now())
         ));
 
@@ -74,6 +74,7 @@ class DeviceControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data[0].deviceId").value(DEVICE_ID))
+                .andExpect(jsonPath("$.data[0].location").value("教学楼A区"))
                 .andExpect(jsonPath("$.data[0].productName").value("温湿度传感器"));
     }
 
@@ -124,7 +125,7 @@ class DeviceControllerTest {
     void createDeviceReturnsDeviceIdAndSecret() throws Exception {
         when(deviceService.createDevice(any(DeviceCreateRequest.class))).thenReturn(
                 new DeviceDetailResponse(DEVICE_ID, "P_TEMP_SENSOR", "温湿度传感器", "sensor",
-                        "TEMP-MOCK-002", "测试设备",
+                        "TEMP-MOCK-002", "测试设备", "教学楼A区",
                         "a1b2c3d4e5f6789012345678901234", "offline", null, null,
                         LocalDateTime.now(), LocalDateTime.now())
         );
@@ -136,13 +137,15 @@ class DeviceControllerTest {
                                 {
                                   "productId": "P_TEMP_SENSOR",
                                   "nodeId": "TEMP-MOCK-002",
-                                  "deviceName": "测试温湿度设备02"
+                                  "deviceName": "测试温湿度设备02",
+                                  "location": "教学楼A区"
                                 }
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.deviceId").value(DEVICE_ID))
                 .andExpect(jsonPath("$.data.secret").value("a1b2c3d4e5f6789012345678901234"))
+                .andExpect(jsonPath("$.data.location").value("教学楼A区"))
                 .andExpect(jsonPath("$.data.productName").value("温湿度传感器"))
                 .andExpect(jsonPath("$.data.status").value("offline"));
     }
@@ -151,7 +154,7 @@ class DeviceControllerTest {
     void getDeviceReturnsDetail() throws Exception {
         when(deviceService.getDevice(DEVICE_ID)).thenReturn(
                 new DeviceDetailResponse(DEVICE_ID, "P_TEMP_SENSOR", "温湿度传感器", "sensor",
-                        "TEMP-MOCK-001", "测试设备", "secret123", "offline", null, null,
+                        "TEMP-MOCK-001", "测试设备", "教学楼A区", "secret123", "offline", null, null,
                         LocalDateTime.now(), LocalDateTime.now())
         );
 
@@ -160,6 +163,7 @@ class DeviceControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.deviceId").value(DEVICE_ID))
+                .andExpect(jsonPath("$.data.location").value("教学楼A区"))
                 .andExpect(jsonPath("$.data.secret").value("secret123"));
     }
 
@@ -167,7 +171,7 @@ class DeviceControllerTest {
     void updateDeviceReturnsSuccess() throws Exception {
         when(deviceService.updateDevice(eq(DEVICE_ID), any())).thenReturn(
                 new DeviceDetailResponse(DEVICE_ID, "P_TEMP_SENSOR", "温湿度传感器", "sensor",
-                        "TEMP-MOCK-001", "新名称", "secret123", "offline", null, null,
+                        "TEMP-MOCK-001", "新名称", "实验室B区", "secret123", "offline", null, null,
                         LocalDateTime.now(), LocalDateTime.now())
         );
 
@@ -175,11 +179,12 @@ class DeviceControllerTest {
                         .header("Authorization", bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"deviceName":"新名称"}
+                                {"deviceName":"新名称","location":"实验室B区"}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data.deviceName").value("新名称"));
+                .andExpect(jsonPath("$.data.deviceName").value("新名称"))
+                .andExpect(jsonPath("$.data.location").value("实验室B区"));
     }
 
     @Test

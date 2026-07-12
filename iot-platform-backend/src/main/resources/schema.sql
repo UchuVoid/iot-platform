@@ -101,6 +101,7 @@ CREATE TABLE device (
     product_id VARCHAR(64) NOT NULL COMMENT '产品ID',
     node_id VARCHAR(64) NOT NULL COMMENT '设备物理标识',
     device_name VARCHAR(50) NOT NULL COMMENT '设备名称',
+    location VARCHAR(100) NULL COMMENT '设备所在地',
     secret VARCHAR(128) NOT NULL COMMENT 'MQTT连接密钥',
     status VARCHAR(20) NOT NULL DEFAULT 'offline' COMMENT 'online/offline',
     last_online_time DATETIME NULL COMMENT '最后上线时间',

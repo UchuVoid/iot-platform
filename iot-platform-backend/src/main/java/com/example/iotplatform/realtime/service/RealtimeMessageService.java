@@ -11,6 +11,7 @@ public class RealtimeMessageService {
     public static final String TOPIC_ALERTS = "/topic/alerts";
     public static final String TOPIC_COMMANDS = "/topic/commands";
     public static final String TOPIC_DASHBOARD = "/topic/dashboard";
+    public static final String TOPIC_DEVICES = "/topic/devices";
 
     private final SimpMessagingTemplate messagingTemplate;
 
@@ -36,5 +37,9 @@ public class RealtimeMessageService {
 
     public void broadcastDashboard(Object payload) {
         messagingTemplate.convertAndSend(TOPIC_DASHBOARD, payload);
+    }
+
+    public void broadcastDevice(Object payload) {
+        messagingTemplate.convertAndSend(TOPIC_DEVICES, payload);
     }
 }

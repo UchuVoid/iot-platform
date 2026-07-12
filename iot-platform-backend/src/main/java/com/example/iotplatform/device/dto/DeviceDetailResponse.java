@@ -21,6 +21,8 @@ public class DeviceDetailResponse {
 
     private String deviceName;
 
+    private String location;
+
     /** MQTT credential; only returned by detail/create endpoints, not list. */
     private String secret;
 

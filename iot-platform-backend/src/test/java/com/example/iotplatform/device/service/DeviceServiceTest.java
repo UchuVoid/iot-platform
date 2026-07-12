@@ -98,11 +98,13 @@ class DeviceServiceTest {
         assertThat(savedDevice.getDeviceId()).startsWith("DVC_");
         assertThat(savedDevice.getSecret()).hasSize(32);
         assertThat(savedDevice.getStatus()).isEqualTo("offline");
+        assertThat(savedDevice.getLocation()).isEqualTo("教学楼A区");
         assertThat(response.getDeviceId()).startsWith("DVC_");
         assertThat(response.getSecret()).isNotBlank();
         assertThat(response.getStatus()).isEqualTo("offline");
         assertThat(response.getProductName()).isEqualTo("温湿度传感器");
         assertThat(response.getProductType()).isEqualTo("sensor");
+        assertThat(response.getLocation()).isEqualTo("教学楼A区");
 
         DeviceShadow savedShadow = shadowCaptor.getValue();
         assertThat(savedShadow.getDeviceId()).isEqualTo(savedDevice.getDeviceId());
@@ -124,12 +126,14 @@ class DeviceServiceTest {
     }
 
     @Test
-    void updateDeviceUpdatesDeviceName() {
+    void updateDeviceUpdatesDeviceNameAndLocation() {
         Device device = buildDevice("DVC_TEST001");
         device.setDeviceName("旧名称");
+        device.setLocation("旧机房");
 
         DeviceUpdateRequest request = new DeviceUpdateRequest();
         request.setDeviceName("新名称");
+        request.setLocation("实验室B区");
 
         when(deviceMapper.selectById("DVC_TEST001")).thenReturn(device);
         when(productMapper.selectById("P_TEMP_SENSOR")).thenReturn(buildProduct());
@@ -138,8 +142,10 @@ class DeviceServiceTest {
         DeviceDetailResponse response = deviceService.updateDevice("DVC_TEST001", request);
 
         assertThat(response.getDeviceName()).isEqualTo("新名称");
+        assertThat(response.getLocation()).isEqualTo("实验室B区");
         assertThat(response.getProductName()).isEqualTo("温湿度传感器");
         assertThat(device.getDeviceName()).isEqualTo("新名称");
+        assertThat(device.getLocation()).isEqualTo("实验室B区");
     }
 
     @Test
@@ -178,6 +184,7 @@ class DeviceServiceTest {
         assertThat(responses).hasSize(1);
         assertThat(responses.get(0).getProductName()).isEqualTo("温湿度传感器");
         assertThat(responses.get(0).getProductType()).isEqualTo("sensor");
+        assertThat(responses.get(0).getLocation()).isEqualTo("教学楼A区");
     }
 
     private DeviceCreateRequest buildCreateRequest() {
@@ -185,6 +192,7 @@ class DeviceServiceTest {
         request.setProductId("P_TEMP_SENSOR");
         request.setNodeId("TEMP-MOCK-002");
         request.setDeviceName("测试温湿度设备02");
+        request.setLocation(" 教学楼A区 ");
         return request;
     }
 
@@ -202,6 +210,7 @@ class DeviceServiceTest {
         device.setProductId("P_TEMP_SENSOR");
         device.setNodeId("TEMP-MOCK-001");
         device.setDeviceName("测试设备");
+        device.setLocation("教学楼A区");
         device.setSecret("abc123");
         device.setStatus("offline");
         device.setCreatedTime(LocalDateTime.now());

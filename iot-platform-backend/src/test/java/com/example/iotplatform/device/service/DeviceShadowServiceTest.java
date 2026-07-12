@@ -11,6 +11,7 @@ import com.example.iotplatform.device.mapper.DeviceShadowLogMapper;
 import com.example.iotplatform.device.mapper.DeviceShadowMapper;
 import com.example.iotplatform.device.support.DeviceShadowDefaults;
 import com.example.iotplatform.realtime.service.RealtimeMessageService;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,15 +49,17 @@ class DeviceShadowServiceTest {
     private RealtimeMessageService realtimeMessageService;
 
     private DeviceShadowService deviceShadowService;
+    private ObjectMapper objectMapper;
 
     @BeforeEach
     void setUp() {
+        objectMapper = new ObjectMapper();
         deviceShadowService = new DeviceShadowService(
                 deviceMapper,
                 deviceShadowMapper,
                 deviceShadowLogMapper,
                 realtimeMessageService,
-                new ObjectMapper()
+                objectMapper
         );
     }
 
@@ -161,6 +164,47 @@ class DeviceShadowServiceTest {
         ArgumentCaptor<DeviceShadowLog> logCaptor = ArgumentCaptor.forClass(DeviceShadowLog.class);
         verify(deviceShadowLogMapper).insert(logCaptor.capture());
         assertThat(logCaptor.getValue().getChangeType()).isEqualTo("desired");
+    }
+
+    @Test
+    void updateDesiredDoesNotPutNumericallyEqualValuesIntoDelta() {
+        Device device = new Device();
+        device.setDeviceId("DVC_TEMP_001");
+
+        DeviceShadow shadow = new DeviceShadow();
+        shadow.setDeviceId("DVC_TEMP_001");
+        shadow.setShadowData("""
+                {"state":{"reported":{"humidity":70,"temperature":15},"desired":{},"delta":{}}}
+                """);
+        shadow.setVersion(7);
+        shadow.setUpdatedTime(LocalDateTime.now());
+
+        when(deviceMapper.selectById("DVC_TEMP_001")).thenReturn(device);
+        when(deviceShadowMapper.selectById("DVC_TEMP_001")).thenReturn(shadow);
+        when(deviceShadowMapper.updateById(any(DeviceShadow.class))).thenReturn(1);
+        when(deviceShadowLogMapper.insert(any(DeviceShadowLog.class))).thenReturn(1);
+
+        DeviceShadowResponse response = deviceShadowService.updateDesired("DVC_TEMP_001",
+                "{\"humidity\":29,\"temperature\":15.0}");
+
+        Map<String, Object> root = readJsonMap(response.getShadowData());
+        Map<String, Object> state = asStringObjectMap(root.get("state"));
+        Map<String, Object> delta = asStringObjectMap(state.get("delta"));
+        assertThat(delta).containsEntry("humidity", 29);
+        assertThat(delta).doesNotContainKey("temperature");
+    }
+
+    private Map<String, Object> readJsonMap(String json) {
+        try {
+            return objectMapper.readValue(json, new TypeReference<Map<String, Object>>() {});
+        } catch (Exception ex) {
+            throw new AssertionError("Expected valid JSON", ex);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> asStringObjectMap(Object value) {
+        return (Map<String, Object>) value;
     }
 
     @Test

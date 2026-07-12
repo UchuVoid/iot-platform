@@ -7,7 +7,11 @@ import com.example.iotplatform.alert.mapper.AlertRecordMapper;
 import com.example.iotplatform.alert.service.AlertRecordService;
 import com.example.iotplatform.command.entity.CommandLog;
 import com.example.iotplatform.command.mapper.CommandLogMapper;
+import com.example.iotplatform.device.entity.Device;
 import com.example.iotplatform.device.mapper.DeviceMapper;
+import com.example.iotplatform.log.entity.DeviceConnectLog;
+import com.example.iotplatform.log.mapper.DeviceConnectLogMapper;
+import com.example.iotplatform.product.entity.Product;
 import com.example.iotplatform.product.mapper.ProductMapper;
 import com.example.iotplatform.telemetry.entity.TelemetryLatest;
 import com.example.iotplatform.telemetry.mapper.TelemetryLatestMapper;
@@ -41,6 +45,9 @@ class DashboardServiceTest {
 
     @Mock
     private CommandLogMapper commandLogMapper;
+
+    @Mock
+    private DeviceConnectLogMapper connectLogMapper;
 
     @Mock
     private AlertRecordService alertRecordService;
@@ -80,6 +87,28 @@ class DashboardServiceTest {
         commandLog.setRequestTime(LocalDateTime.now());
         when(commandLogMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of(commandLog));
 
+        Product sensorProduct = new Product();
+        sensorProduct.setId("P_TEMP_SENSOR");
+        sensorProduct.setType("sensor");
+        Product lightProduct = new Product();
+        lightProduct.setId("P_LIGHT");
+        lightProduct.setType("actuator");
+        when(productMapper.selectList(null)).thenReturn(List.of(sensorProduct, lightProduct));
+
+        Device tempDevice = new Device();
+        tempDevice.setDeviceId("DVC_TEMP_001");
+        tempDevice.setProductId("P_TEMP_SENSOR");
+        Device lightDevice = new Device();
+        lightDevice.setDeviceId("DVC_LIGHT_001");
+        lightDevice.setProductId("P_LIGHT");
+        when(deviceMapper.selectList(null)).thenReturn(List.of(tempDevice, lightDevice));
+
+        DeviceConnectLog connectLog = new DeviceConnectLog();
+        connectLog.setDeviceId("DVC_TEMP_001");
+        connectLog.setEventType("online");
+        connectLog.setEventTime(LocalDateTime.now());
+        when(connectLogMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of(connectLog));
+
         var summary = dashboardService.getSummary();
 
         assertThat(summary.getDeviceTotal()).isEqualTo(2);
@@ -89,5 +118,7 @@ class DashboardServiceTest {
         assertThat(summary.getLatestTelemetry()).hasSize(1);
         assertThat(summary.getLatestAlerts()).hasSize(1);
         assertThat(summary.getLatestCommands()).hasSize(1);
+        assertThat(summary.getProductTypeStats()).hasSize(2);
+        assertThat(summary.getConnectTrends()).hasSize(7);
     }
 }

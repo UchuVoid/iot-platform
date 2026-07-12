@@ -4,6 +4,7 @@ import com.example.iotplatform.device.entity.Device;
 import com.example.iotplatform.device.mapper.DeviceMapper;
 import com.example.iotplatform.log.entity.DeviceConnectLog;
 import com.example.iotplatform.log.mapper.DeviceConnectLogMapper;
+import com.example.iotplatform.realtime.service.RealtimeMessageService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -32,6 +33,9 @@ class MqttDeviceSessionServiceTest {
 
     @Mock
     private DeviceConnectLogMapper connectLogMapper;
+
+    @Mock
+    private RealtimeMessageService realtimeMessageService;
 
     @InjectMocks
     private MqttDeviceSessionService sessionService;

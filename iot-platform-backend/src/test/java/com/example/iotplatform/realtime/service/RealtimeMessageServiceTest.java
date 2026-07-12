@@ -70,4 +70,13 @@ class RealtimeMessageServiceTest {
 
         verify(messagingTemplate).convertAndSend(RealtimeMessageService.TOPIC_DASHBOARD, payload);
     }
+
+    @Test
+    void broadcastDeviceSendsToTopic() {
+        Object payload = java.util.Map.of("deviceId", "DVC_TEMP_001", "status", "online");
+
+        realtimeMessageService.broadcastDevice(payload);
+
+        verify(messagingTemplate).convertAndSend(RealtimeMessageService.TOPIC_DEVICES, payload);
+    }
 }

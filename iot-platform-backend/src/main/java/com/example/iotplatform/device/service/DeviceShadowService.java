@@ -16,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -146,11 +147,19 @@ public class DeviceShadowService {
         for (Map.Entry<String, Object> entry : desired.entrySet()) {
             Object desiredValue = entry.getValue();
             Object reportedValue = reported.get(entry.getKey());
-            if (!Objects.equals(desiredValue, reportedValue)) {
+            if (!shadowValuesEqual(desiredValue, reportedValue)) {
                 delta.put(entry.getKey(), desiredValue);
             }
         }
         return delta;
+    }
+
+    private boolean shadowValuesEqual(Object desiredValue, Object reportedValue) {
+        if (desiredValue instanceof Number desiredNumber && reportedValue instanceof Number reportedNumber) {
+            return new BigDecimal(desiredNumber.toString())
+                    .compareTo(new BigDecimal(reportedNumber.toString())) == 0;
+        }
+        return Objects.equals(desiredValue, reportedValue);
     }
 
     private Map<String, Object> parseShadowRoot(String shadowData) {

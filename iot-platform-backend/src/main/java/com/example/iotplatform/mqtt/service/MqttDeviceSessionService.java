@@ -4,11 +4,13 @@ import com.example.iotplatform.device.entity.Device;
 import com.example.iotplatform.device.mapper.DeviceMapper;
 import com.example.iotplatform.log.entity.DeviceConnectLog;
 import com.example.iotplatform.log.mapper.DeviceConnectLogMapper;
+import com.example.iotplatform.realtime.service.RealtimeMessageService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.Objects;
 
 @Slf4j
@@ -17,10 +19,14 @@ public class MqttDeviceSessionService {
 
     private final DeviceMapper deviceMapper;
     private final DeviceConnectLogMapper connectLogMapper;
+    private final RealtimeMessageService realtimeMessageService;
 
-    public MqttDeviceSessionService(DeviceMapper deviceMapper, DeviceConnectLogMapper connectLogMapper) {
+    public MqttDeviceSessionService(DeviceMapper deviceMapper,
+                                    DeviceConnectLogMapper connectLogMapper,
+                                    RealtimeMessageService realtimeMessageService) {
         this.deviceMapper = deviceMapper;
         this.connectLogMapper = connectLogMapper;
+        this.realtimeMessageService = realtimeMessageService;
     }
 
     public boolean validateCredentials(String deviceId, String secret) {
@@ -56,6 +62,7 @@ public class MqttDeviceSessionService {
             deviceMapper.updateById(device);
 
             insertLog(deviceId, "online", deviceId, "mqtt client connected");
+            broadcastDeviceStatus(device);
         } catch (Exception e) {
             log.warn("Failed to mark device online: deviceId={}", deviceId, e);
         }
@@ -76,6 +83,7 @@ public class MqttDeviceSessionService {
             deviceMapper.updateById(device);
 
             insertLog(deviceId, "offline", deviceId, "mqtt client disconnected");
+            broadcastDeviceStatus(device);
         } catch (Exception e) {
             log.warn("Failed to mark device offline: deviceId={}", deviceId, e);
         }
@@ -107,6 +115,20 @@ public class MqttDeviceSessionService {
             connectLogMapper.insert(logEntry);
         } catch (Exception e) {
             log.warn("Failed to write connect log: deviceId={}, eventType={}", deviceId, eventType, e);
+        }
+    }
+
+    private void broadcastDeviceStatus(Device device) {
+        try {
+            realtimeMessageService.broadcastDevice(Map.of(
+                    "deviceId", device.getDeviceId(),
+                    "status", device.getStatus(),
+                    "lastOnlineTime", device.getLastOnlineTime() == null ? "" : device.getLastOnlineTime().toString(),
+                    "activatedTime", device.getActivatedTime() == null ? "" : device.getActivatedTime().toString(),
+                    "updatedTime", device.getUpdatedTime() == null ? "" : device.getUpdatedTime().toString()
+            ));
+        } catch (Exception e) {
+            log.warn("Failed to broadcast device status: deviceId={}", device.getDeviceId(), e);
         }
     }
 }

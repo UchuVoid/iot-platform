@@ -3,7 +3,9 @@ package com.example.iotplatform.dashboard.controller;
 import com.example.iotplatform.alert.dto.AlertRecordResponse;
 import com.example.iotplatform.command.dto.CommandLogResponse;
 import com.example.iotplatform.common.GlobalExceptionHandler;
+import com.example.iotplatform.dashboard.dto.ConnectTrendResponse;
 import com.example.iotplatform.dashboard.dto.DashboardSummaryResponse;
+import com.example.iotplatform.dashboard.dto.ProductTypeStatResponse;
 import com.example.iotplatform.dashboard.service.DashboardService;
 import com.example.iotplatform.security.JwtProperties;
 import com.example.iotplatform.security.JwtTokenProvider;
@@ -55,7 +57,9 @@ class DashboardControllerTest {
                                 "temperature", "31.5", "高温告警", "pending",
                                 LocalDateTime.now(), null, null)),
                         List.of(new CommandLogResponse("CMD_DEMO_001", "DVC_LIGHT_001", "setBrightness", "设置亮度",
-                                "{}", "success", "{}", LocalDateTime.now(), LocalDateTime.now()))
+                                "{}", "success", "{}", LocalDateTime.now(), LocalDateTime.now())),
+                        List.of(new ProductTypeStatResponse("sensor", 1), new ProductTypeStatResponse("actuator", 1)),
+                        List.of(new ConnectTrendResponse("2026-07-01", 1, 0))
                 )
         );
 

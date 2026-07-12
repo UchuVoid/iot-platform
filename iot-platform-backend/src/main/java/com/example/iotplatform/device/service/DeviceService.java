@@ -78,6 +78,7 @@ public class DeviceService {
         device.setProductId(request.getProductId());
         device.setNodeId(request.getNodeId());
         device.setDeviceName(request.getDeviceName());
+        device.setLocation(normalizeLocation(request.getLocation()));
         device.setSecret(generateSecret());
         device.setStatus("offline");
         device.setLastOnlineTime(null);
@@ -113,6 +114,7 @@ public class DeviceService {
         }
 
         device.setDeviceName(request.getDeviceName());
+        device.setLocation(normalizeLocation(request.getLocation()));
         device.setUpdatedTime(LocalDateTime.now());
         deviceMapper.updateById(device);
 
@@ -158,6 +160,7 @@ public class DeviceService {
                 productType(product),
                 device.getNodeId(),
                 device.getDeviceName(),
+                device.getLocation(),
                 device.getStatus(),
                 device.getLastOnlineTime(),
                 device.getActivatedTime(),
@@ -174,6 +177,7 @@ public class DeviceService {
                 productType(product),
                 device.getNodeId(),
                 device.getDeviceName(),
+                device.getLocation(),
                 device.getSecret(),
                 device.getStatus(),
                 device.getLastOnlineTime(),
@@ -189,5 +193,9 @@ public class DeviceService {
 
     private String productType(Product product) {
         return product != null ? product.getType() : "";
+    }
+
+    private String normalizeLocation(String location) {
+        return StringUtils.hasText(location) ? location.trim() : null;
     }
 }

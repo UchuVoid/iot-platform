@@ -25,4 +25,8 @@ public class DashboardSummaryResponse {
     private List<AlertRecordResponse> latestAlerts;
 
     private List<CommandLogResponse> latestCommands;
+
+    private List<ProductTypeStatResponse> productTypeStats;
+
+    private List<ConnectTrendResponse> connectTrends;
 }

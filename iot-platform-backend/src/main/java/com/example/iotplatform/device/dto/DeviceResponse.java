@@ -21,6 +21,8 @@ public class DeviceResponse {
 
     private String deviceName;
 
+    private String location;
+
     private String status;
 
     private LocalDateTime lastOnlineTime;
