@@ -1,12 +1,23 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
-import request from '@/api/request'
+import {
+  listDevices,
+  createDevice,
+  updateDevice,
+  deleteDevice as deleteDeviceApi,
+  getLatestTelemetry,
+} from '@/api/devices'
+import { listProducts } from '@/api/products'
+import { formatDateTime, statusText, parseJsonObject } from '@/utils/format'
+import { storeToRefs } from 'pinia'
+import { useRealtimeStore } from '@/stores/realtime'
 
 const router = useRouter()
 const loading = ref(true)
 const devices = ref([])
+const products = ref([])
 
 /* Filters */
 const nameSearch = ref('')
@@ -16,20 +27,22 @@ const productFilter = ref('')
 
 /* Create dialog */
 const showCreate = ref(false)
-const newDevice = ref({ productId: '', nodeId: '', deviceName: '' })
-const products = ref([])
+const creating = ref(false)
+const newDevice = ref({ productId: '', nodeId: '', deviceName: '', location: '' })
 
-/* Mock fallback data */
-const mockDevices = [
-  { deviceId: 'DVC_TEMP_001', deviceName: '教学楼-温湿度-01', productId: 'P_TEMP_SENSOR', productName: '温湿度传感器', productType: 'sensor', status: 'online', nodeId: 'temp-001', activatedTime: '2026-06-28T09:00:00', lastOnlineTime: '2026-06-30T14:40:00' },
-  { deviceId: 'DVC_TEMP_002', deviceName: '实验室-温湿度-02', productId: 'P_TEMP_SENSOR', productName: '温湿度传感器', productType: 'sensor', status: 'online', nodeId: 'temp-002', activatedTime: '2026-06-28T10:15:00', lastOnlineTime: '2026-06-30T14:35:00' },
-  { deviceId: 'DVC_LIGHT_001', deviceName: '教学楼-智能灯-01', productId: 'P_SMART_LIGHT', productName: '智能灯', productType: 'actuator', status: 'online', nodeId: 'light-001', activatedTime: '2026-06-29T08:30:00', lastOnlineTime: '2026-06-30T14:28:00' },
-  { deviceId: 'DVC_LIGHT_002', deviceName: '实验室-智能灯-02', productId: 'P_SMART_LIGHT', productName: '智能灯', productType: 'actuator', status: 'offline', nodeId: 'light-002', activatedTime: '2026-06-29T09:00:00', lastOnlineTime: '2026-06-29T22:10:00' },
-  { deviceId: 'DVC_TEMP_003', deviceName: '机房-温湿度-03', productId: 'P_TEMP_SENSOR', productName: '温湿度传感器', productType: 'sensor', status: 'inactive', nodeId: 'temp-003', activatedTime: null, lastOnlineTime: null },
-  { deviceId: 'DVC_TEMP_004', deviceName: '宿舍-温湿度-04', productId: 'P_TEMP_SENSOR', productName: '温湿度传感器', productType: 'sensor', status: 'online', nodeId: 'temp-004', activatedTime: '2026-06-25T11:00:00', lastOnlineTime: '2026-06-30T14:42:00' },
-  { deviceId: 'DVC_LIGHT_003', deviceName: '图书馆-智能灯-03', productId: 'P_SMART_LIGHT', productName: '智能灯', productType: 'actuator', status: 'offline', nodeId: 'light-003', activatedTime: '2026-06-20T14:00:00', lastOnlineTime: '2026-06-29T18:30:00' },
-  { deviceId: 'DVC_SMOKE_001', deviceName: '机房-烟雾-01', productId: 'P_SMOKE', productName: '烟雾报警器', productType: 'sensor', status: 'online', nodeId: 'smoke-001', activatedTime: '2026-06-15T10:00:00', lastOnlineTime: '2026-06-30T14:38:00' },
-]
+/* Credential dialog */
+const showCredential = ref(false)
+const credentialDevice = ref(null)
+
+/* Edit dialog */
+const showEdit = ref(false)
+const editDevice = ref(null)
+const editName = ref('')
+const editLocation = ref('')
+const saving = ref(false)
+
+/* Latest telemetry by deviceId */
+const telemetryMap = ref(new Map())
 
 const statusOptions = [
   { value: '', label: '全部状态' },
@@ -38,13 +51,9 @@ const statusOptions = [
   { value: 'inactive', label: '未激活' },
 ]
 
-const statusMap = { online: '在线', offline: '离线', inactive: '未激活' }
-const typeMap = { sensor: '传感器', actuator: '执行器' }
-const protocolMap = { sensor: ['MQTT', 'JSON'], actuator: ['MQTT', 'JSON'] }
-
 /* Filtering */
 const filtered = computed(() => {
-  return devices.value.filter(d => {
+  return devices.value.filter((d) => {
     if (nameSearch.value && !d.deviceName.includes(nameSearch.value)) return false
     if (idSearch.value && !d.deviceId.includes(idSearch.value)) return false
     if (statusFilter.value && d.status !== statusFilter.value) return false
@@ -62,30 +71,90 @@ const paged = computed(() => {
   return filtered.value.slice(start, start + pageSize)
 })
 
-const productNames = computed(() => {
-  const map = new Map()
-  devices.value.forEach(d => map.set(d.productId, d.productName))
-  return map
+async function loadPageTelemetry() {
+  if (!paged.value.length) return
+  const results = await Promise.allSettled(
+    paged.value.map((d) => getLatestTelemetry(d.deviceId, { silentError: true })),
+  )
+  const next = new Map(telemetryMap.value)
+  paged.value.forEach((d, i) => {
+    const result = results[i]
+    if (result.status === 'fulfilled' && result.value) {
+      next.set(d.deviceId, result.value)
+    }
+  })
+  telemetryMap.value = next
+}
+
+function telemetryEntries(deviceId) {
+  const latest = telemetryMap.value.get(deviceId)
+  if (!latest?.payload) return []
+  return Object.entries(parseJsonObject(latest.payload))
+}
+
+function telemetrySummary(deviceId) {
+  return telemetryEntries(deviceId)
+    .slice(0, 3)
+    .map(([key, value]) => `${key}: ${value}`)
+    .join('，')
+}
+
+const statusCounts = computed(() => {
+  return devices.value.reduce((acc, device) => {
+    if (device.status === 'online') acc.online += 1
+    else if (device.status === 'inactive') acc.inactive += 1
+    else acc.offline += 1
+    return acc
+  }, { online: 0, offline: 0, inactive: 0 })
 })
 
-/* Lifecycle */
-onMounted(async () => {
+async function loadDevices() {
+  loading.value = true
   try {
-    const [devs, prods] = await Promise.all([
-      request.get('/devices'),
-      request.get('/products'),
-    ])
-    devices.value = devs || mockDevices
+    devices.value = await listDevices()
+  } catch {
+    devices.value = []
+    ElMessage.error('加载设备列表失败')
+  } finally {
+    loading.value = false
+    await loadPageTelemetry()
+  }
+}
+
+onMounted(async () => {
+  loading.value = true
+  try {
+    const [devs, prods] = await Promise.all([listDevices(), listProducts()])
+    devices.value = devs || []
     products.value = prods || []
   } catch {
-    devices.value = mockDevices
-    products.value = [
-      { productId: 'P_TEMP_SENSOR', name: '温湿度传感器' },
-      { productId: 'P_SMART_LIGHT', name: '智能灯' },
-      { productId: 'P_SMOKE', name: '烟雾报警器' },
-    ]
+    devices.value = []
+    products.value = []
+    ElMessage.error('加载数据失败')
+  } finally {
+    loading.value = false
+    await loadPageTelemetry()
   }
-  loading.value = false
+})
+
+watch(paged, () => {
+  loadPageTelemetry()
+})
+
+const { connected, lastTelemetry, lastDevice } = storeToRefs(useRealtimeStore())
+watch(lastTelemetry, (msg) => {
+  if (msg?.deviceId) {
+    const next = new Map(telemetryMap.value)
+    next.set(msg.deviceId, msg)
+    telemetryMap.value = next
+  }
+})
+
+watch(lastDevice, (msg) => {
+  if (!msg?.deviceId) return
+  devices.value = devices.value.map((device) => (
+    device.deviceId === msg.deviceId ? { ...device, ...msg } : device
+  ))
 })
 
 function resetFilters() {
@@ -96,24 +165,57 @@ function resetFilters() {
   page.value = 1
 }
 
-async function createDevice() {
-  try {
-    await request.post('/devices', newDevice.value)
-    const dev = { ...newDevice.value, status: 'inactive', activatedTime: null, lastOnlineTime: null, productName: productNames.value.get(newDevice.value.productId) || '' }
-    devices.value.push(dev)
-  } catch {
-    // Mock create
-    const prod = products.value.find(p => p.productId === newDevice.value.productId)
-    devices.value.push({
-      ...newDevice.value, productName: prod?.name || '', productType: 'sensor',
-      status: 'inactive', activatedTime: null, lastOnlineTime: null,
-    })
+async function handleCreate() {
+  if (!newDevice.value.productId || !newDevice.value.deviceName.trim() || !newDevice.value.nodeId.trim()) {
+    return
   }
-  showCreate.value = false
-  newDevice.value = { productId: '', nodeId: '', deviceName: '' }
+  creating.value = true
+  try {
+    const created = await createDevice({
+      productId: newDevice.value.productId,
+      nodeId: newDevice.value.nodeId.trim(),
+      deviceName: newDevice.value.deviceName.trim(),
+      location: newDevice.value.location.trim() || null,
+    })
+    credentialDevice.value = created
+    showCredential.value = true
+    showCreate.value = false
+    newDevice.value = { productId: '', nodeId: '', deviceName: '', location: '' }
+    await loadDevices()
+    ElMessage.success('设备注册成功')
+  } catch {
+    /* request interceptor shows error */
+  } finally {
+    creating.value = false
+  }
 }
 
-async function deleteDevice(id) {
+function openEdit(device) {
+  editDevice.value = device
+  editName.value = device.deviceName
+  editLocation.value = device.location || ''
+  showEdit.value = true
+}
+
+async function handleEdit() {
+  if (!editDevice.value || !editName.value.trim()) return
+  saving.value = true
+  try {
+    await updateDevice(editDevice.value.deviceId, {
+      deviceName: editName.value.trim(),
+      location: editLocation.value.trim() || null,
+    })
+    ElMessage.success('更新成功')
+    showEdit.value = false
+    await loadDevices()
+  } catch {
+    /* request interceptor shows error */
+  } finally {
+    saving.value = false
+  }
+}
+
+async function handleDelete(id) {
   try {
     await ElMessageBox.confirm('确定要删除该设备吗？删除后不可恢复。', '确认删除', {
       confirmButtonText: '删除',
@@ -124,18 +226,25 @@ async function deleteDevice(id) {
     return
   }
   try {
-    await request.delete(`/devices/${id}`)
+    await deleteDeviceApi(id)
     ElMessage.success('删除成功')
+    await loadDevices()
   } catch {
-    ElMessage.error('删除失败')
-    return
+    /* request interceptor shows error */
   }
-  devices.value = devices.value.filter(d => d.deviceId !== id)
 }
 
-function fmtTime(t) {
-  if (!t) return '—'
-  return t.replace('T', ' ').slice(0, 16)
+function statusLabel(status) {
+  return statusText[status] || status
+}
+
+function deviceIconKind(device) {
+  const text = `${device.productId || ''} ${device.productName || ''} ${device.deviceName || ''}`.toLowerCase()
+  if (text.includes('smoke') || text.includes('烟') || text.includes('雾')) return 'smoke'
+  if (text.includes('light') || text.includes('灯')) return 'light'
+  if (text.includes('temp') || text.includes('温') || text.includes('湿')) return 'climate'
+  if (text.includes('sensor') || text.includes('传感') || text.includes('探测')) return 'sensor'
+  return 'device'
 }
 </script>
 
@@ -157,7 +266,7 @@ function fmtTime(t) {
         </select>
         <select v-model="productFilter" @change="page = 1">
           <option value="">全部产品</option>
-          <option v-for="(name, pid) in productNames" :key="pid" :value="pid">{{ name }}</option>
+          <option v-for="p in products" :key="p.id" :value="p.id">{{ p.name }}</option>
         </select>
         <button class="btn-accent" @click="page = 1">搜索</button>
         <button class="btn-ghost" @click="resetFilters">重置</button>
@@ -170,46 +279,111 @@ function fmtTime(t) {
       </div>
     </div>
 
-    <!-- ═══ Device Cards ═══ -->
-    <div class="device-grid">
+    <div class="realtime-strip">
+      <div class="realtime-item">
+        <span class="status-dot online"></span>
+        <strong>{{ statusCounts.online }}</strong>
+        <span>在线</span>
+      </div>
+      <div class="realtime-item">
+        <span class="status-dot offline"></span>
+        <strong>{{ statusCounts.offline }}</strong>
+        <span>离线</span>
+      </div>
+      <div class="realtime-item">
+        <span class="status-dot inactive"></span>
+        <strong>{{ statusCounts.inactive }}</strong>
+        <span>未激活</span>
+      </div>
+      <div class="realtime-item socket" :class="{ connected }">
+        <span class="socket-dot"></span>
+        <span>WebSocket {{ connected ? '已连接' : '未连接' }}</span>
+      </div>
+    </div>
+
+    <!-- ═══ Device Grid ═══ -->
+    <div v-if="loading" class="loading-hint">加载中…</div>
+    <div v-else class="card-grid">
       <div v-for="d in paged" :key="d.deviceId" class="device-card">
-        <!-- Header -->
-        <div class="card-top">
-          <div class="card-left">
-            <div class="device-icon" :class="d.productType || 'sensor'">
-              <svg v-if="d.productType === 'actuator'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/>
-              </svg>
-              <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
-              </svg>
-            </div>
-            <div>
-              <div class="device-name">{{ d.deviceName }}</div>
-              <div class="device-sub">{{ d.productId }}</div>
-            </div>
+        <div class="card-header">
+          <div class="card-icon" :class="[d.status, deviceIconKind(d)]">
+            <svg v-if="deviceIconKind(d) === 'smoke'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="6" y="5" width="12" height="9" rx="2"/>
+              <path d="M9 18h6"/>
+              <path d="M12 14v4"/>
+              <path d="M8.5 9.5h7"/>
+              <path d="M8 21c1.1-1 2.2-1 3.3 0s2.2 1 3.4 0S17 20 18 21"/>
+            </svg>
+            <svg v-else-if="deviceIconKind(d) === 'climate'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 13.5V5.8a3 3 0 116 0v7.7a5 5 0 11-6 0z"/>
+              <path d="M12 17.5v-6"/>
+              <path d="M18.5 7.5c1.4 1.5 2.5 3.1 2.5 4.7a2.5 2.5 0 01-5 0c0-1.6 1.1-3.2 2.5-4.7z"/>
+            </svg>
+            <svg v-else-if="deviceIconKind(d) === 'light'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 18h6"/>
+              <path d="M10 22h4"/>
+              <path d="M8.6 14.8a6 6 0 116.8 0c-.9.7-1.4 1.6-1.4 2.7h-4c0-1.1-.5-2-1.4-2.7z"/>
+              <path d="M12 2v1.5M4.9 5.1l1 1M19.1 5.1l-1 1M3 12h1.5M19.5 12H21"/>
+            </svg>
+            <svg v-else-if="deviceIconKind(d) === 'sensor'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 4v3"/>
+              <path d="M6.8 6.8l2.1 2.1"/>
+              <path d="M17.2 6.8l-2.1 2.1"/>
+              <circle cx="12" cy="13" r="4"/>
+              <path d="M4 18h16"/>
+              <path d="M8 21h8"/>
+            </svg>
+            <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="5" width="16" height="12" rx="2"/>
+              <path d="M8 21h8M12 17v4"/>
+              <path d="M8 9h.01M12 9h.01M16 9h.01"/>
+              <path d="M8 13h8"/>
+            </svg>
           </div>
-          <span class="status-badge" :class="d.status">{{ statusMap[d.status] || d.status }}</span>
+          <div class="card-title-area">
+            <div class="card-name">{{ d.deviceName }}</div>
+            <div class="card-id mono">{{ d.deviceId }}</div>
+          </div>
+          <span class="status-badge" :class="d.status">{{ statusLabel(d.status) }}</span>
         </div>
 
-        <!-- Protocol Tags -->
-        <div class="proto-tags">
-          <span class="proto-tag">MQTT</span>
-          <span class="proto-tag">JSON</span>
+        <div class="card-meta">
+          <div class="meta-row">
+            <span class="meta-label">所属产品</span>
+            <span class="meta-val product-tag" :class="deviceIconKind(d)">{{ d.productName || d.productId || '—' }}</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">所在地</span>
+            <span class="meta-val">{{ d.location || '未设置' }}</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">最后上线</span>
+            <span class="meta-val">{{ formatDateTime(d.lastOnlineTime) }}</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">注册时间</span>
+            <span class="meta-val">{{ formatDateTime(d.createdTime) }}</span>
+          </div>
         </div>
 
-        <!-- Meta -->
-        <div class="meta-grid">
-          <div class="meta-row"><span class="meta-label">编号</span><span class="meta-val mono">{{ d.deviceId }}</span></div>
-          <div class="meta-row"><span class="meta-label">产品</span><span class="meta-val">{{ d.productName || '—' }}</span></div>
-          <div class="meta-row"><span class="meta-label">激活时间</span><span class="meta-val">{{ fmtTime(d.activatedTime) }}</span></div>
+        <div v-if="telemetrySummary(d.deviceId)" class="card-telemetry">
+          <span class="tl-label">最新数据</span>
+          <span class="tl-val">{{ telemetrySummary(d.deviceId) }}</span>
         </div>
 
-        <!-- Actions -->
         <div class="card-actions">
-          <button class="action-link" @click="router.push(`/devices/${d.deviceId}`)">查看详情</button>
-          <button class="action-link secondary" @click="router.push('/logs/commands')">运行状态</button>
-          <button class="action-link danger" @click="deleteDevice(d.deviceId)">删除</button>
+          <button class="card-action" @click="router.push(`/devices/${d.deviceId}`)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            详情
+          </button>
+          <button class="card-action" @click="openEdit(d)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            编辑
+          </button>
+          <button class="card-action danger" @click="handleDelete(d.deviceId)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+            删除
+          </button>
         </div>
       </div>
     </div>
@@ -220,12 +394,12 @@ function fmtTime(t) {
     </div>
 
     <!-- ═══ Pagination ═══ -->
-    <div v-if="filtered.length > pageSize" class="pagination">
-      <span class="page-info">共 {{ filtered.length }} 条</span>
-      <div class="page-btns">
-        <button :disabled="page <= 1" @click="page--">‹</button>
+    <div v-if="filtered.length > pageSize" class="pg-bar">
+      <span class="pg-info">显示 {{ (page - 1) * pageSize + 1 }} 至 {{ Math.min(page * pageSize, filtered.length) }} 共 {{ filtered.length }} 条结果</span>
+      <div class="pg-btns">
+        <button :disabled="page <= 1" @click="page--">&lsaquo;</button>
         <button v-for="p in totalPages" :key="p" :class="{ active: p === page }" @click="page = p">{{ p }}</button>
-        <button :disabled="page >= totalPages" @click="page++">›</button>
+        <button :disabled="page >= totalPages" @click="page++">&rsaquo;</button>
       </div>
     </div>
 
@@ -238,7 +412,7 @@ function fmtTime(t) {
             <label>所属产品</label>
             <select v-model="newDevice.productId">
               <option value="" disabled>请选择产品</option>
-              <option v-for="p in products" :key="p.productId" :value="p.productId">{{ p.name || p.productName }}</option>
+              <option v-for="p in products" :key="p.id" :value="p.id">{{ p.name }}</option>
             </select>
           </div>
           <div class="form-group">
@@ -249,9 +423,77 @@ function fmtTime(t) {
             <label>节点 ID</label>
             <input v-model="newDevice.nodeId" placeholder="如：temp-005" />
           </div>
+          <div class="form-group">
+            <label>所在地</label>
+            <input v-model="newDevice.location" maxlength="100" placeholder="如：教学楼A区" />
+          </div>
           <div class="dialog-actions">
             <button class="btn-ghost" @click="showCreate = false">取消</button>
-            <button class="btn-primary" @click="createDevice" :disabled="!newDevice.productId || !newDevice.deviceName.trim() || !newDevice.nodeId.trim()">确认</button>
+            <button
+              class="btn-primary"
+              :disabled="creating || !newDevice.productId || !newDevice.deviceName.trim() || !newDevice.nodeId.trim()"
+              @click="handleCreate"
+            >
+              {{ creating ? '提交中…' : '确认' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </Transition>
+
+    <!-- ═══ Credential Dialog ═══ -->
+    <Transition name="fade">
+      <div v-if="showCredential && credentialDevice" class="overlay" @click.self="showCredential = false">
+        <div class="dialog credential-dialog">
+          <h3>设备凭证</h3>
+          <p class="dialog-desc">请妥善保存以下 MQTT 连接凭证，密码仅显示一次。</p>
+          <div class="credential-list">
+            <div class="credential-row">
+              <span class="credential-label">Device ID</span>
+              <span class="credential-val mono">{{ credentialDevice.deviceId }}</span>
+            </div>
+            <div class="credential-row">
+              <span class="credential-label">Secret</span>
+              <span class="credential-val mono">{{ credentialDevice.secret }}</span>
+            </div>
+            <div class="credential-row">
+              <span class="credential-label">Client ID</span>
+              <span class="credential-val mono">{{ credentialDevice.deviceId }}</span>
+            </div>
+            <div class="credential-row">
+              <span class="credential-label">Username</span>
+              <span class="credential-val mono">{{ credentialDevice.deviceId }}</span>
+            </div>
+            <div class="credential-row">
+              <span class="credential-label">Password</span>
+              <span class="credential-val mono">{{ credentialDevice.secret }}</span>
+            </div>
+          </div>
+          <div class="dialog-actions">
+            <button class="btn-primary" @click="showCredential = false">我已保存</button>
+          </div>
+        </div>
+      </div>
+    </Transition>
+
+    <!-- ═══ Edit Dialog ═══ -->
+    <Transition name="fade">
+      <div v-if="showEdit" class="overlay" @click.self="showEdit = false">
+        <div class="dialog">
+          <h3>编辑设备</h3>
+          <div class="form-group">
+            <label>设备名称</label>
+            <input v-model="editName" placeholder="设备名称" />
+          </div>
+          <div class="form-group">
+            <label>所在地</label>
+            <input v-model="editLocation" maxlength="100" placeholder="如：实验室B区" />
+          </div>
+          <div class="dialog-actions">
+            <button class="btn-ghost" @click="showEdit = false">取消</button>
+            <button class="btn-primary" :disabled="saving || !editName.trim()" @click="handleEdit">
+              {{ saving ? '保存中…' : '保存' }}
+            </button>
           </div>
         </div>
       </div>
@@ -260,7 +502,12 @@ function fmtTime(t) {
 </template>
 
 <style scoped>
-.page { max-width: 1280px; }
+.page { max-width: none; }
+.mono { font-family: var(--mono); font-size: 12px; }
+
+.loading-hint {
+  text-align: center; padding: 40px; color: var(--text2); font-size: 14px;
+}
 
 /* ═══ Toolbar ═══ */
 .toolbar {
@@ -315,72 +562,197 @@ function fmtTime(t) {
 .btn-primary svg { width: 14px; height: 14px; }
 .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* ═══ Device Grid ═══ */
-.device-grid {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+.realtime-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.realtime-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text2);
+  font-size: 13px;
+}
+.realtime-item strong {
+  color: var(--text);
+  font-size: 15px;
+}
+.realtime-item .status-dot::before {
+  width: 7px;
+  height: 7px;
+}
+.socket-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.realtime-item.socket.connected .socket-dot {
+  background: var(--success);
+  box-shadow: 0 0 6px rgba(22,185,129,0.4);
 }
 
+/* ═══ Device Card Grid ═══ */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
 .device-card {
-  background: var(--card); border-radius: 12px; padding: 18px;
-  box-shadow: var(--shadow); transition: transform 0.2s, box-shadow 0.2s;
+  background: var(--card);
+  border-radius: 14px;
+  padding: 22px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: box-shadow 0.2s, transform 0.15s;
+  border: 1px solid transparent;
 }
-.device-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.device-card:hover {
+  box-shadow: var(--shadow-lg);
+  border-color: rgba(0,122,255,0.08);
+  transform: translateY(-2px);
+}
 
-.card-top {
-  display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;
+.card-header {
+  display: flex; align-items: flex-start; gap: 12px;
 }
-.card-left { display: flex; gap: 10px; align-items: center; }
-.device-icon {
-  width: 40px; height: 40px; border-radius: 10px;
-  display: grid; place-items: center; flex-shrink: 0;
+.card-icon {
+  width: 52px; height: 52px; border-radius: 16px;
+  display: grid; place-items: center; flex-shrink: 0; position: relative;
+  background: rgba(0,0,0,0.05); color: var(--text2);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.7), 0 8px 18px rgba(37,63,103,0.07);
 }
-.device-icon.sensor { background: rgba(0,122,255,0.1); color: var(--accent); }
-.device-icon.actuator { background: rgba(175,82,222,0.1); color: var(--purple); }
-.device-icon svg { width: 20px; height: 20px; }
+.card-icon::after {
+  content: '';
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.38;
+}
+.card-icon svg { width: 25px; height: 25px; }
+.card-icon.smoke {
+  background: linear-gradient(145deg, #eef2f7, #f8fafc);
+  color: #64748b;
+}
+.card-icon.climate {
+  background: linear-gradient(145deg, rgba(20,184,166,0.16), rgba(14,165,233,0.11));
+  color: #0f9f8f;
+}
+.card-icon.light {
+  background: linear-gradient(145deg, rgba(251,191,36,0.22), rgba(249,115,22,0.08));
+  color: #d98200;
+}
+.card-icon.sensor {
+  background: linear-gradient(145deg, rgba(99,102,241,0.14), rgba(47,107,255,0.09));
+  color: #4f46e5;
+}
+.card-icon.device {
+  background: rgba(0,0,0,0.05);
+  color: var(--text2);
+}
+.card-icon.online {
+  box-shadow: inset 0 0 0 1px rgba(22,185,129,0.24), 0 8px 18px rgba(37,63,103,0.07);
+}
+.card-icon.offline {
+  filter: saturate(0.72);
+  opacity: 0.9;
+}
+.card-icon.inactive {
+  box-shadow: inset 0 0 0 1px rgba(255,159,10,0.24), 0 8px 18px rgba(37,63,103,0.07);
+}
 
-.device-name { font-size: 14px; font-weight: 600; line-height: 1.3; }
-.device-sub { font-size: 12px; color: var(--text3); font-family: var(--mono); }
+.card-title-area { flex: 1; min-width: 0; }
+.card-name {
+  font-size: 15px; font-weight: 700; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.card-id { font-size: 12px; color: var(--text3); margin-top: 2px; }
 
 .status-badge {
-  padding: 3px 10px; border-radius: 6px; font-size: 12px; font-weight: 500;
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 10px; border-radius: 7px; font-size: 11px; font-weight: 600;
   flex-shrink: 0; white-space: nowrap;
 }
 .status-badge.online { background: rgba(52,199,89,0.12); color: var(--success); }
+.status-badge.online::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--success);
+}
 .status-badge.offline { background: rgba(0,0,0,0.05); color: var(--text2); }
-.status-badge.inactive { background: rgba(0,0,0,0.03); color: var(--text3); }
-
-/* Protocol Tags */
-.proto-tags { display: flex; gap: 6px; margin-bottom: 12px; }
-.proto-tag {
-  padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;
-  background: rgba(0,122,255,0.06); color: var(--accent); letter-spacing: 0.02em;
+.status-badge.offline::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--text3);
+}
+.status-badge.inactive { background: rgba(255,159,10,0.12); color: var(--warn); }
+.status-badge.inactive::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--warn);
 }
 
-/* Meta */
-.meta-grid { margin-bottom: 12px; }
+.card-meta {
+  display: flex; flex-direction: column; gap: 7px;
+  padding: 10px 0; border-top: 1px solid var(--line);
+}
 .meta-row {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 5px 0; border-bottom: 1px solid rgba(0,0,0,0.03); font-size: 13px;
+  display: flex; justify-content: space-between; align-items: center; font-size: 13px;
 }
-.meta-row:last-child { border-bottom: none; }
-.meta-label { color: var(--text2); flex-shrink: 0; }
-.meta-val { color: var(--text); text-align: right; }
-.mono { font-family: var(--mono); font-size: 12px; }
+.meta-label { color: var(--text3); font-weight: 500; }
+.meta-val { color: var(--text2); }
+.product-tag {
+  padding: 2px 8px; border-radius: 5px; font-size: 12px; font-weight: 600;
+  background: rgba(0,122,255,0.06); color: var(--accent);
+}
+.product-tag.smoke {
+  background: rgba(100,116,139,0.1);
+  color: #475569;
+}
+.product-tag.climate {
+  background: rgba(20,184,166,0.1);
+  color: #0f766e;
+}
+.product-tag.light {
+  background: rgba(245,158,11,0.12);
+  color: #b45309;
+}
+.product-tag.sensor {
+  background: rgba(79,70,229,0.1);
+  color: #4f46e5;
+}
 
-/* Actions */
+.card-telemetry {
+  padding: 10px 12px; border-radius: 8px;
+  background: #f6f8fa; border: 1px solid rgba(0,0,0,0.04);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.tl-label { font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.04em; }
+.tl-val { font-size: 12px; color: var(--text2); font-family: var(--mono); line-height: 1.5; }
+
 .card-actions {
-  display: flex; gap: 4px; padding-top: 10px; border-top: 1px solid rgba(0,0,0,0.06);
+  display: flex; align-items: center; gap: 4px;
+  padding-top: 10px; border-top: 1px solid var(--line);
 }
-.action-link {
-  flex: 1; border: none; background: transparent; color: var(--accent);
-  font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
-  padding: 6px 0; border-radius: 6px; transition: background 0.15s, color 0.15s;
+.card-action {
+  display: inline-flex; align-items: center; gap: 5px;
+  border: none; background: transparent; cursor: pointer;
+  color: var(--accent); font: inherit; font-size: 12px; font-weight: 600;
+  padding: 6px 10px; border-radius: 7px;
+  transition: background 0.15s, color 0.15s;
 }
-.action-link:hover { background: rgba(0,122,255,0.06); }
-.action-link.secondary { color: var(--text2); }
-.action-link.secondary:hover { background: rgba(0,0,0,0.04); color: var(--text); }
-.action-link.danger { color: var(--danger); }
-.action-link.danger:hover { background: rgba(255,59,48,0.06); }
+.card-action svg { width: 14px; height: 14px; }
+.card-action:hover { background: rgba(47,107,255,0.08); }
+.card-action.danger { color: var(--danger); }
+.card-action.danger:hover { background: rgba(239,68,68,0.08); }
 
 /* Empty */
 .empty {
@@ -388,25 +760,6 @@ function fmtTime(t) {
 }
 .empty svg { width: 48px; height: 48px; margin-bottom: 12px; opacity: 0.4; }
 .empty p { font-size: 14px; }
-
-/* ═══ Pagination ═══ */
-.pagination {
-  display: flex; justify-content: space-between; align-items: center;
-  margin-top: 20px; padding: 12px 0;
-}
-.page-info { font-size: 13px; color: var(--text2); }
-.page-btns { display: flex; gap: 4px; }
-.page-btns button {
-  min-width: 32px; height: 32px; border: 1px solid rgba(0,0,0,0.08);
-  border-radius: 8px; background: var(--card); color: var(--text2);
-  font: inherit; font-size: 13px; cursor: pointer; transition: all 0.15s;
-  display: grid; place-items: center;
-}
-.page-btns button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
-.page-btns button.active {
-  background: var(--accent); color: #fff; border-color: var(--accent);
-}
-.page-btns button:disabled { opacity: 0.3; cursor: not-allowed; }
 
 /* ═══ Dialog ═══ */
 .overlay {
@@ -418,6 +771,7 @@ function fmtTime(t) {
   box-shadow: var(--shadow-lg);
 }
 .dialog h3 { font-size: 18px; font-weight: 700; margin-bottom: 20px; }
+.dialog-desc { font-size: 13px; color: var(--text2); margin: -12px 0 16px; line-height: 1.5; }
 .form-group { margin-bottom: 16px; }
 .form-group label { display: block; font-size: 13px; font-weight: 500; color: var(--text2); margin-bottom: 6px; }
 .form-group input, .form-group select {
@@ -428,15 +782,24 @@ function fmtTime(t) {
 .form-group input:focus, .form-group select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,122,255,0.1); }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
 
+.credential-dialog { width: 460px; }
+.credential-list { margin-bottom: 8px; }
+.credential-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 0; border-bottom: 1px solid rgba(0,0,0,0.06); font-size: 14px;
+}
+.credential-row:last-child { border-bottom: none; }
+.credential-label { color: var(--text2); flex-shrink: 0; }
+.credential-val { color: var(--text); text-align: right; word-break: break-all; max-width: 65%; }
+
 .fade-enter-active, .fade-leave-active { transition: opacity 0.2s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 
-/* Responsive */
-@media (max-width: 900px) {
-  .device-grid { grid-template-columns: repeat(2, 1fr); }
+@media (max-width: 1100px) {
+  .card-grid { grid-template-columns: repeat(2, 1fr); }
 }
-@media (max-width: 600px) {
-  .device-grid { grid-template-columns: 1fr; }
+@media (max-width: 640px) {
+  .card-grid { grid-template-columns: 1fr; }
   .filters { flex-direction: column; align-items: stretch; }
   .filter-input input { width: 100%; }
 }

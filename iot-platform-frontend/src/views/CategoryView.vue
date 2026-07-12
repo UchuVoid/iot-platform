@@ -39,7 +39,7 @@ const filtered = computed(() => {
 </template>
 
 <style scoped>
-.page { max-width: 800px; }
+.page { max-width: none; }
 .toolbar { margin-bottom: 20px; }
 .search-box {
   display: flex; align-items: center; gap: 8px;

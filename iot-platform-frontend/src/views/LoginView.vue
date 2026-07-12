@@ -6,7 +6,7 @@ import { useUserStore } from '@/stores/user'
 const router = useRouter()
 const userStore = useUserStore()
 
-const form = reactive({ username: '', password: '' })
+const form = reactive({ username: 'admin', password: 'admin123' })
 const errors = reactive({ username: '', password: '' })
 const showPw = ref(false)
 const btnState = ref('')
@@ -49,27 +49,30 @@ function showToast(msg, type) {
         <p class="promo-sub">登录后继续使用平台功能。</p>
 
         <div class="tags">
+          <span class="tag">产品管理</span>
           <span class="tag">设备管理</span>
+          <span class="tag">设备影子</span>
           <span class="tag">MQTT 接入</span>
-          <span class="tag">实时遥测</span>
-          <span class="tag">规则告警</span>
+          <span class="tag">遥测数据</span>
+          <span class="tag">命令下发</span>
+          <span class="tag">告警规则</span>
         </div>
 
         <div class="cards">
           <div class="feat-card">
-            <span class="feat-label">DEVICE</span>
-            <h3>设备管理</h3>
-            <p>产品定义、设备注册与物模型配置。</p>
+            <span class="feat-label">PRODUCT</span>
+            <h3>产品与物模型</h3>
+            <p>定义属性、服务、事件，管理设备类型。</p>
           </div>
           <div class="feat-card">
             <span class="feat-label">MQTT</span>
-            <h3>实时接入</h3>
-            <p>遥测上报、WebSocket 实时推送。</p>
+            <h3>设备接入</h3>
+            <p>MQTT 连接、遥测上报、命令下发。</p>
           </div>
           <div class="feat-card">
             <span class="feat-label">MONITOR</span>
-            <h3>监控告警</h3>
-            <p>条件触发告警、设备影子同步。</p>
+            <h3>监控与告警</h3>
+            <p>设备影子同步、条件告警、实时推送。</p>
           </div>
         </div>
       </div>
@@ -93,6 +96,12 @@ function showToast(msg, type) {
         <div class="form-header">
           <h2>欢迎回来</h2>
           <p>登录您的账户以继续</p>
+        </div>
+
+        <div class="demo-hint">
+          <span>演示账号：<strong>admin</strong></span>
+          <span class="sep">|</span>
+          <span>密码：<strong>admin123</strong></span>
         </div>
 
         <form @submit.prevent="handleSubmit" novalidate>
@@ -170,11 +179,11 @@ function showToast(msg, type) {
 .login-page {
   display: flex;
   min-height: 100dvh;
-  background: var(--bg);
+  background: #F5F5F7;
   /* Subtle grid pattern */
   background-image:
-    linear-gradient(rgba(0,0,0,0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0,0,0,0.03) 1px, transparent 1px);
+    linear-gradient(rgba(0,0,0,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,0,0,0.025) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 
@@ -297,9 +306,18 @@ function showToast(msg, type) {
   box-shadow: 0 1px 3px rgba(0,0,0,0.04), 0 8px 32px rgba(0,0,0,0.06);
 }
 
-.form-header { margin-bottom: 28px; }
+.form-header { margin-bottom: 16px; }
 .form-header h2 { font-size: 20px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
 .form-header p { font-size: 14px; color: var(--text2); }
+
+.demo-hint {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 14px; margin-bottom: 20px;
+  background: rgba(0,122,255,0.04); border-radius: 8px;
+  font-size: 13px; color: var(--text2);
+}
+.demo-hint strong { color: var(--accent); font-weight: 600; }
+.demo-hint .sep { color: rgba(0,0,0,0.12); }
 
 /* Form */
 .form-group { margin-bottom: 18px; }

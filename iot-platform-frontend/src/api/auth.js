@@ -1,19 +1,21 @@
 import request from './request'
 
-export function getDashboardSummary() {
-  return request.get('/dashboard/summary')
-}
+const demoMode = import.meta.env.VITE_DEMO_MODE === 'true'
 
 export function login(username, password) {
   return request.post('/auth/login', { username, password }).catch((err) => {
-    // Mock fallback when backend is not running
-    if (!err.response || err.code === 'ERR_NETWORK' || err.message?.includes('Network')) {
+    if (demoMode && (!err.response || err.code === 'ERR_NETWORK')) {
       if (username === 'admin' && password === 'admin123') {
-        return Promise.resolve({ token: 'mock-jwt-token', username: 'admin' })
+        return {
+          token: 'mock-jwt-token',
+          tokenType: 'Bearer',
+          expiresIn: 7200,
+          user: { username: 'admin', nickname: '演示管理员', role: 'admin' },
+        }
       }
-      return Promise.reject(new Error('用户名或密码错误'))
+      throw new Error('用户名或密码错误')
     }
-    return Promise.reject(err)
+    throw err
   })
 }
 

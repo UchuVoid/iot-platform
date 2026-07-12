@@ -26,7 +26,6 @@ const routes = [
       { path: 'alerts/rules', name: 'AlertRules', component: () => import('@/views/AlertRulesView.vue') },
       { path: 'alerts/records', name: 'AlertRecords', component: () => import('@/views/AlertRecordsView.vue') },
       { path: 'data', name: 'Data', component: () => import('@/views/DataView.vue') },
-      { path: 'logs', name: 'Logs', component: () => import('@/views/LogsView.vue') },
       { path: 'logs/commands', name: 'Commands', component: () => import('@/views/CommandsView.vue') },
       { path: 'logs/connect', name: 'ConnectLogs', component: () => import('@/views/ConnectLogsView.vue') },
     ],

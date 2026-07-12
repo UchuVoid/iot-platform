@@ -1,0 +1,16 @@
+import request from './request'
+
+export const listProducts = () => request.get('/products')
+export const createProduct = (payload) => request.post('/products', payload)
+export const updateProduct = (id, payload) => request.put(`/products/${id}`, payload)
+export const deleteProduct = (id) => request.delete(`/products/${id}`)
+export const getThingModel = (productId) => request.get(`/products/${productId}/thing-model`)
+export const createProperty = (productId, payload) => request.post(`/products/${productId}/properties`, payload)
+export const updateProperty = (id, payload) => request.put(`/properties/${id}`, payload)
+export const deleteProperty = (id) => request.delete(`/properties/${id}`)
+export const createService = (productId, payload) => request.post(`/products/${productId}/services`, payload)
+export const updateService = (id, payload) => request.put(`/services/${id}`, payload)
+export const deleteService = (id) => request.delete(`/services/${id}`)
+export const createEvent = (productId, payload) => request.post(`/products/${productId}/events`, payload)
+export const updateEvent = (id, payload) => request.put(`/events/${id}`, payload)
+export const deleteEvent = (id) => request.delete(`/events/${id}`)

@@ -1,26 +1,30 @@
 /* ═══════════════════════════════════════════
-   Apple HIG Design System
+   Light Admin Design System
    ═══════════════════════════════════════════ */
 :root {
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
-          "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Microsoft YaHei", "Helvetica Neue", sans-serif;
   --mono: "SF Mono", "Fira Code", "JetBrains Mono", Consolas, monospace;
 
-  --bg: #F5F5F7;
-  --card: #FFFFFF;
-  --text: #1D1D1F;
-  --text2: #86868B;
-  --text3: #AEAEB2;
-  --accent: #007AFF;
-  --accent-h: #0066D6;
-  --success: #34C759;
-  --danger: #FF3B30;
-  --warn: #FF9F0A;
-  --purple: #AF52DE;
+  --bg: #f5f8fd;
+  --card: #ffffff;
+  --text: #0f172a;
+  --text2: #5f6f86;
+  --text3: #8a9bb1;
+  --accent: #2f6bff;
+  --accent-h: #2458d8;
+  --accent-soft: #edf4ff;
+  --accent-ring: rgba(47,107,255,0.14);
+  --success: #16b981;
+  --danger: #ef4444;
+  --warn: #f59e0b;
+  --purple: #7c6df2;
+  --line: #e4ebf5;
+  --line-strong: #d6dfec;
 
-  --shadow: 0 1px 3px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.04);
-  --shadow-lg: 0 4px 12px rgba(0,0,0,0.06), 0 16px 48px rgba(0,0,0,0.06);
-  --radius: 12px;
+  --shadow: 0 1px 2px rgba(15,23,42,0.04), 0 8px 24px rgba(15,23,42,0.04);
+  --shadow-lg: 0 10px 28px rgba(15,23,42,0.08);
+  --radius: 10px;
   --radius-sm: 8px;
 }
 
@@ -30,7 +34,7 @@ body {
   font-family: var(--font);
   background: var(--bg);
   color: var(--text);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -38,3 +42,147 @@ body {
 
 a { color: var(--accent); text-decoration: none; }
 a:hover { color: var(--accent-h); }
+
+button, input, select, textarea {
+  font: inherit;
+}
+
+button {
+  letter-spacing: 0;
+}
+
+.layout main :is(.table-card, .device-card, .rule-card, .stat-card, .doc-card, .code-card, .editor-card, .dispatch-card, .pipeline-card, .canvas-card, .log-card, .cat-card, .tab-panel, .card) {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.layout main :is(.btn-primary, .btn-accent) {
+  min-height: 36px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 8px 18px rgba(47,107,255,0.18);
+}
+
+.layout main :is(.btn-primary, .btn-accent):hover {
+  background: var(--accent-h);
+}
+
+.layout main .btn-ghost {
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text2);
+  box-shadow: 0 1px 2px rgba(15,23,42,0.04);
+}
+
+.layout main .btn-ghost:hover {
+  border-color: var(--line-strong);
+  background: #f8fbff;
+  color: var(--text);
+}
+
+.layout main :is(input, select, textarea) {
+  border-color: var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.layout main :is(input, select, textarea):focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.layout main .apple-table th {
+  background: #f8fbff;
+  color: #53657d;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.layout main .apple-table td {
+  border-bottom-color: var(--line);
+}
+
+.layout main .apple-table tr:hover td {
+  background: #f8fbff;
+}
+
+/* Zebra striping */
+.layout main .apple-table tbody tr:nth-child(even) td {
+  background: #fafcfe;
+}
+.layout main .apple-table tbody tr:nth-child(even):hover td {
+  background: #f3f7fd;
+}
+
+/* Status dot indicators */
+.status-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.status-dot::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.status-dot.success::before,
+.status-dot.online::before,
+.status-dot.confirmed::before,
+.status-dot.active::before {
+  background: var(--success);
+  box-shadow: 0 0 6px rgba(22,185,129,0.4);
+}
+.status-dot.warn::before,
+.status-dot.pending::before,
+.status-dot.inactive::before {
+  background: var(--warn);
+  box-shadow: 0 0 6px rgba(245,158,11,0.4);
+}
+.status-dot.danger::before,
+.status-dot.offline::before,
+.status-dot.failed::before,
+.status-dot.auth_failed::before {
+  background: var(--danger);
+  box-shadow: 0 0 6px rgba(239,68,68,0.4);
+}
+.status-dot.neutral::before {
+  background: var(--text3);
+}
+
+/* Pagination */
+.pg-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 16px;
+  padding: 10px 0;
+  font-size: 13px;
+  color: var(--text2);
+}
+.pg-bar .pg-info { white-space: nowrap; }
+.pg-bar .pg-btns { display: flex; gap: 4px; }
+.pg-bar .pg-btns button {
+  min-width: 32px; height: 32px;
+  border: 1px solid var(--line); border-radius: 6px;
+  background: #fff; color: var(--text2);
+  font: inherit; font-size: 13px;
+  cursor: pointer; transition: all 0.15s;
+  display: grid; place-items: center;
+}
+.pg-bar .pg-btns button:hover:not(:disabled) {
+  border-color: var(--accent); color: var(--accent); background: #f8fbff;
+}
+.pg-bar .pg-btns button.active {
+  background: var(--accent); color: #fff; border-color: var(--accent);
+}
+.pg-bar .pg-btns button:disabled { opacity: 0.3; cursor: not-allowed; }
